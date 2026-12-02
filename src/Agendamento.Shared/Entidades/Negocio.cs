@@ -11,4 +11,6 @@ public class Negocio : EntidadeRastreavel
 
     // Identifica este servidor; o app só sincroniza com o servidor em que foi pareado.
     public Guid ServerId { get; set; } = Guid.NewGuid();
+
+    public int IntervaloSincronizacaoMinutos { get; set; } = 5;
 }
