@@ -16,6 +16,8 @@ public static class RegrasAgendamento
         [StatusAgendamento.Faltou] = []
     };
 
+    public static IReadOnlyList<StatusAgendamento> ProximosStatus(StatusAgendamento atual) => _transicoes[atual];
+
     public static bool Ativo(StatusAgendamento status) =>
         status is not (StatusAgendamento.Cancelado or StatusAgendamento.Faltou);
 

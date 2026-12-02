@@ -1,0 +1,31 @@
+@inherits LayoutComponentBase
+
+<div class="portal">
+    <nav class="menu">
+        <div class="marca"><img src="favicon.svg" alt="" /><span>Agendamento</span></div>
+
+        <NavLink href="/" Match="NavLinkMatch.All">Agenda</NavLink>
+        <NavLink href="/clientes">Clientes</NavLink>
+
+        <AuthorizeView Policy="@Politicas.Gestao">
+            <NavLink href="/servicos">Serviços</NavLink>
+            <NavLink href="/profissionais">Profissionais</NavLink>
+            <NavLink href="/bloqueios">Bloqueios</NavLink>
+        </AuthorizeView>
+
+        <AuthorizeView Policy="@Politicas.Administrador">
+            <NavLink href="/usuarios">Usuários</NavLink>
+        </AuthorizeView>
+
+        <div class="rodape">
+            <AuthorizeView>
+                <div>@context.User.Identity?.Name</div>
+            </AuthorizeView>
+            <form method="post" action="/conta/sair">
+                <button class="botao pequeno" type="submit">Sair</button>
+            </form>
+        </div>
+    </nav>
+
+    <main class="conteudo">@Body</main>
+</div>
