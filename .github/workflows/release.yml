@@ -1,9 +1,12 @@
 name: Release
 
-# Ao publicar uma tag (ex.: v1.0.0): APK assinado + pasta final do Windows compactada, anexados a uma GitHub Release.
+# Ao publicar uma tag (ex.: v1.0.0) ou uma branch release/v1.0.0: APK assinado + pasta final do Windows
+# compactada, anexados a uma GitHub Release. Pela branch, a própria Action cria a tag.
 on:
   push:
     tags: ["v*"]
+    branches: ["release/v*"]
+
 
 permissions:
   contents: write
@@ -12,6 +15,10 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     steps:
+      - name: Versão
+        shell: bash
+        run: echo "TAG=${GITHUB_REF_NAME#release/}" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-dotnet@v4
@@ -49,7 +56,7 @@ jobs:
 
       - name: Gerar APK assinado
         run: |
-          VERSAO="${GITHUB_REF_NAME#v}"
+          VERSAO="${TAG#v}"
           IFS='.-' read -r MAJ MIN PAT _ <<< "$VERSAO"
           dotnet publish src/Agendamento.Mobile -f net10.0-android -c Release -o publicacao \
             -p:ApplicationDisplayVersion="$VERSAO" -p:ApplicationVersion=$((MAJ * 10000 + MIN * 100 + PAT)) \
@@ -72,6 +79,10 @@ jobs:
       run:
         shell: pwsh
     steps:
+      - name: Versão
+        shell: bash
+        run: echo "TAG=${GITHUB_REF_NAME#release/}" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-dotnet@v4
@@ -85,7 +96,7 @@ jobs:
 
       - name: Gerar e compactar a pasta final
         run: |
-          $versao = "${{ github.ref_name }}".TrimStart("v")
+          $versao = $env:TAG.TrimStart("v")
           ./build/build-release.ps1 -Versao $versao -Apk apk/Agendamento.apk
           Compress-Archive -Path dist/Agendamento -DestinationPath "Agendamento-v$versao-windows.zip"
 
@@ -98,6 +109,10 @@ jobs:
     runs-on: ubuntu-latest
     needs: [apk, pacote-windows]
     steps:
+      - name: Versão
+        shell: bash
+        run: echo "TAG=${GITHUB_REF_NAME#release/}" >> "$GITHUB_ENV"
+
       - uses: actions/download-artifact@v4
         with:
           path: arquivos
@@ -106,9 +121,9 @@ jobs:
       - name: Notas da versão
         run: |
           {
-            echo "## Agendamento ${GITHUB_REF_NAME}"
+            echo "## Agendamento ${TAG}"
             echo
-            echo "**Windows:** baixe \`Agendamento-${GITHUB_REF_NAME}-windows.zip\`, extraia e execute \`Instalador.exe\` (pede permissão de administrador uma vez)."
+            echo "**Windows:** baixe \`Agendamento-${TAG}-windows.zip\`, extraia e execute \`Instalador.exe\` (pede permissão de administrador uma vez)."
             echo "Depois abra \`http://localhost:3030\` no navegador. Primeiro acesso: usuário \`admin\`, senha \`admin\` (a troca é obrigatória)."
             echo
             echo "**Android 8.0 ou superior:** instale \`Agendamento.apk\` (permita instalar de fonte desconhecida) e pareie pelo QR Code em *Dispositivos* no portal."
@@ -120,7 +135,9 @@ jobs:
 
       - uses: softprops/action-gh-release@v2
         with:
-          name: Agendamento ${{ github.ref_name }}
+          name: Agendamento ${{ env.TAG }}
+          tag_name: ${{ env.TAG }}
+          target_commitish: ${{ github.sha }}
           body_path: notas.md
           files: |
             arquivos/Agendamento.apk
