@@ -1,0 +1,60 @@
+@using AgendamentoLocal.Server.Features.Comandas
+@using AgendamentoLocal.Shared.Contratos.Comandas
+
+<div class="cartao secao">
+    <h3>Fechar comanda</h3>
+    <Alerta Mensagem="@_erro" />
+    <div class="linha">
+        <div class="campo"><label>Desconto na comanda (R$)</label><input type="number" min="0" step="0.01" @bind="_desconto" /></div>
+        <div class="campo"><label>Total a pagar</label><div style="font-size:1.3rem; font-weight:700">@FormatoBrasil.Moeda(Total)</div></div>
+    </div>
+
+    @foreach (var p in _pagamentos)
+    {
+        <div class="linha">
+            <div class="campo">
+                <select @bind="p.Forma">
+                    @foreach (var forma in Enum.GetValues<FormaPagamento>()) { <option value="@forma">@FormatoBrasil.Forma(forma)</option> }
+                </select>
+            </div>
+            <div class="campo"><input type="number" min="0" step="0.01" @bind="p.Valor" /></div>
+        </div>
+    }
+
+    <div class="barra">
+        <button class="botao pequeno" @onclick="() => _pagamentos.Add(new() { Valor = Math.Max(0, Total - _pagamentos.Sum(x => x.Valor)) })">+ Outra forma de pagamento</button>
+        <span class="suave">Pago: @FormatoBrasil.Moeda(_pagamentos.Sum(p => p.Valor))@(Troco > 0 ? $" · troco {FormatoBrasil.Moeda(Troco)}" : "")</span>
+    </div>
+    <div class="barra secao"><button class="botao primario" @onclick="FecharAsync">Fechar e emitir recibo</button></div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public ComandaDto Comanda { get; set; } = default!;
+    [Parameter] public EventCallback<ComandaDto> AoFechar { get; set; }
+
+    decimal _desconto;
+    List<Linha> _pagamentos = [];
+    string? _erro;
+
+    decimal Total => Math.Max(0, Comanda.Subtotal - _desconto);
+
+    decimal Troco => _pagamentos.Sum(p => p.Valor) - Total;
+
+    protected override void OnParametersSet() => _pagamentos = [new() { Valor = Total, Forma = FormaPagamento.Pix }];
+
+    async Task FecharAsync()
+    {
+        var dados = new FecharComanda(_desconto, [.. _pagamentos.Where(p => p.Valor > 0).Select(p => new PagamentoParcial(p.Valor, p.Forma))]);
+        var resultado = await Ops.Executar((ComandaService s) => s.FecharAsync(Comanda.Id, dados));
+        _erro = resultado.Erro?.Mensagem;
+
+        if (resultado.Sucesso)
+            await AoFechar.InvokeAsync(resultado.Valor);
+    }
+
+    sealed class Linha
+    {
+        public decimal Valor { get; set; }
+        public FormaPagamento Forma { get; set; } = FormaPagamento.Dinheiro;
+    }
+}

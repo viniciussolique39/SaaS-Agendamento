@@ -1,0 +1,112 @@
+@using AgendamentoLocal.Server.Features.Comandas
+@using AgendamentoLocal.Server.Features.Produtos
+@using AgendamentoLocal.Server.Features.Servicos
+@using AgendamentoLocal.Shared.Contratos.Comandas
+@using AgendamentoLocal.Shared.Contratos.Produtos
+@using AgendamentoLocal.Shared.Contratos.Servicos
+
+<Modal Titulo="@($"Comanda · {_comanda?.ClienteNome}")" Largo="true" AoFechar="AoFechar">
+    @if (_comanda is { } c)
+    {
+        <Alerta Mensagem="@_erro" />
+        <p class="suave">@c.ProfissionalNome · @(c.Status switch { StatusComanda.Aberta => "Aberta", StatusComanda.Fechada => $"Fechada · recibo nº {c.ReciboNumero:000000}", _ => "Cancelada" })</p>
+
+        <table class="tabela">
+            <thead><tr><th>Item</th><th>Qtd</th><th>Unitário</th><th>Desconto</th><th>Total</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var i in c.Itens)
+                {
+                    <tr>
+                        <td>@i.Descricao <span class="suave">(@(i.Tipo == TipoItemComanda.Servico ? "serviço" : "produto"))</span></td>
+                        <td>@i.Quantidade.ToString("0.##")</td>
+                        <td>@FormatoBrasil.Moeda(i.PrecoUnitario)</td>
+                        <td>@FormatoBrasil.Moeda(i.Desconto)</td>
+                        <td>@FormatoBrasil.Moeda(i.Total)</td>
+                        <td class="acoes">
+                            @if (Aberta)
+                            {
+                                <button class="botao pequeno perigo" @onclick="() => RemoverAsync(i.Id)">Remover</button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        @if (Aberta)
+        {
+            <div class="linha secao">
+                <div class="campo">
+                    <label>Adicionar</label>
+                    <select @bind="_itemEscolhido">
+                        <option value="">Escolha um serviço ou produto...</option>
+                        <optgroup label="Serviços">
+                            @foreach (var s in _servicos) { <option value="@($"S:{s.Id}")">@s.Nome · @FormatoBrasil.Moeda(s.Preco)</option> }
+                        </optgroup>
+                        <optgroup label="Produtos">
+                            @foreach (var p in _produtos) { <option value="@($"P:{p.Id}")">@p.Nome · @FormatoBrasil.Moeda(p.Preco)</option> }
+                        </optgroup>
+                    </select>
+                </div>
+                <div class="campo"><label>Qtd</label><input type="number" min="1" step="1" @bind="_quantidade" /></div>
+                <div class="campo"><label>Desconto (R$)</label><input type="number" min="0" step="0.01" @bind="_descontoItem" /></div>
+                <div class="campo"><label>&nbsp;</label><button class="botao" @onclick="AdicionarAsync">Adicionar</button></div>
+            </div>
+            <FechamentoComanda Comanda="c" AoFechar="AoFecharComanda" />
+        }
+        else
+        {
+            <p class="secao"><strong>Total @FormatoBrasil.Moeda(c.Total)</strong>@(c.Desconto > 0 ? $" (desconto de {FormatoBrasil.Moeda(c.Desconto)})" : "")</p>
+            <p>@string.Join(" · ", c.Pagamentos.Select(p => $"{FormatoBrasil.Forma(p.Forma)} {FormatoBrasil.Moeda(p.Valor)}"))</p>
+            <div class="barra">
+                <a class="botao primario" href="/api/comandas/@c.Id/recibo.pdf?formato=A4" target="_blank">Recibo (A4)</a>
+                <a class="botao" href="/api/comandas/@c.Id/recibo.pdf?formato=Termica80mm" target="_blank">Recibo (térmica 80 mm)</a>
+            </div>
+        }
+    }
+</Modal>
+
+@code {
+    [Parameter, EditorRequired] public Guid ComandaId { get; set; }
+    [Parameter] public EventCallback AoFechar { get; set; }
+
+    ComandaDto? _comanda;
+    List<ServicoDto> _servicos = [];
+    List<ProdutoDto> _produtos = [];
+    string? _itemEscolhido;
+    decimal _quantidade = 1;
+    decimal _descontoItem;
+    string? _erro;
+
+    bool Aberta => _comanda?.Status == StatusComanda.Aberta;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _servicos = await Ops.Executar((ServicoService s) => s.ListarAsync());
+        _produtos = await Ops.Executar((ProdutoService s) => s.ListarAsync());
+        await CarregarAsync();
+    }
+
+    async Task CarregarAsync() => _comanda = await Ops.Executar((ComandaService s) => s.ObterAsync(ComandaId));
+
+    async Task AdicionarAsync()
+    {
+        if (_itemEscolhido is not [var tipo, ':', .. var id])
+            return;
+
+        var item = new NovoItemComanda(tipo == 'S' ? TipoItemComanda.Servico : TipoItemComanda.Produto, Guid.Parse(id), _quantidade, _descontoItem);
+        await Aplicar(Ops.Executar((ComandaService s) => s.AdicionarItemAsync(ComandaId, item)));
+        (_itemEscolhido, _quantidade, _descontoItem) = (null, 1, 0);
+    }
+
+    Task RemoverAsync(Guid itemId) => Aplicar(Ops.Executar((ComandaService s) => s.RemoverItemAsync(ComandaId, itemId)));
+
+    void AoFecharComanda(ComandaDto fechada) => _comanda = fechada;
+
+    async Task Aplicar(Task<Resultado<ComandaDto>> operacao)
+    {
+        var resultado = await operacao;
+        _erro = resultado.Erro?.Mensagem;
+        _comanda = resultado.Valor ?? _comanda;
+    }
+}

@@ -48,6 +48,7 @@ public sealed class GeradorDemonstracao(AgendamentoDbContext db, ILogger<Gerador
             new Servico { Nome = s.Nome, Preco = s.Preco, DuracaoMinutos = s.Duracao, Descricao = s.Descricao })];
 
         db.Servicos.AddRange(servicos);
+        db.Produtos.AddRange(NomesDemonstracao.Produtos.Select(p => new Produto { Nome = p.Nome, Preco = p.Preco }));
         await db.SaveChangesAsync();
 
         return servicos;
