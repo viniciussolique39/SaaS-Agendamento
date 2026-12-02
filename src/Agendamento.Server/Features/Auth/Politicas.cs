@@ -9,4 +9,7 @@ public static class Politicas
     public const string Gestao = nameof(Gestao);
 
     public const string Administrador = nameof(Administrador);
+
+    // Só o app pareado (token Bearer do dispositivo) sincroniza.
+    public const string Dispositivo = nameof(Dispositivo);
 }

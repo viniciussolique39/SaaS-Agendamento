@@ -18,7 +18,8 @@ public static class AutenticacaoExtensions
             .SetDefaultPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().RequireAssertion(SenhaEmDia).Build())
             .AddPolicy(Politicas.Autenticado, p => p.RequireAuthenticatedUser())
             .AddPolicy(Politicas.Gestao, p => p.RequireAssertion(SenhaEmDia).RequireRole(nameof(PerfilUsuario.Administrador), nameof(PerfilUsuario.Recepcao)))
-            .AddPolicy(Politicas.Administrador, p => p.RequireAssertion(SenhaEmDia).RequireRole(nameof(PerfilUsuario.Administrador)));
+            .AddPolicy(Politicas.Administrador, p => p.RequireAssertion(SenhaEmDia).RequireRole(nameof(PerfilUsuario.Administrador)))
+            .AddPolicy(Politicas.Dispositivo, p => p.AddAuthenticationSchemes(Esquemas.Dispositivo).RequireClaim(TiposClaim.DispositivoId));
 
         return services;
     }

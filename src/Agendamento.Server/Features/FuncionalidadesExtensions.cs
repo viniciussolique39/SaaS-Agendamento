@@ -38,6 +38,12 @@ public static class FuncionalidadesExtensions
         .AddScoped<UsuarioService>()
         .AddScoped<NegocioService>()
         .AddScoped<BackupService>()
+        .AddSingleton<CodigosPareamento>()
+        .AddScoped<PareamentoService>()
+        .AddScoped<DispositivoService>()
+        .AddScoped<AplicadorSync>()
+        .AddScoped<SincronizacaoService>()
+        .AddHostedService<DescobertaUdpWorker>()
         .AddHostedService<BackupDiarioWorker>();
 
     public static void MapFuncionalidades(this IEndpointRouteBuilder app)
@@ -54,5 +60,6 @@ public static class FuncionalidadesExtensions
         app.MapNegocio();
         app.MapBackups();
         app.MapPing();
+        app.MapSincronizacao();
     }
 }

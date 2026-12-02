@@ -19,10 +19,15 @@ public sealed class CarimboInterceptor(ContextoAuditoria auditoria, TimeProvider
         }
     }
 
+    // Registros criados offline chegam com a data e o autor do celular: esses são mantidos.
     void CarimbarCriacao(EntityEntry<EntidadeRastreavel> entrada, DateTime agora)
     {
-        entrada.Property(e => e.CreatedAt).CurrentValue = agora;
-        entrada.Property(e => e.CreatedBy).CurrentValue = auditoria.UsuarioId;
+        if (entrada.Entity.CreatedAt == default)
+        {
+            entrada.Property(e => e.CreatedAt).CurrentValue = agora;
+            entrada.Property(e => e.CreatedBy).CurrentValue = auditoria.UsuarioId;
+        }
+
         entrada.Property(e => e.UpdatedAt).CurrentValue = agora;
         entrada.Property(e => e.UpdatedBy).CurrentValue = auditoria.UsuarioId;
 
@@ -41,9 +46,13 @@ public sealed class CarimboInterceptor(ContextoAuditoria auditoria, TimeProvider
             AtualizarVersoesCampos(entrada, agora);
     }
 
+    // Quem grava as versões explicitamente (a sincronização, com a hora de cada campo no celular) manda.
     static void AtualizarVersoesCampos(EntityEntry<EntidadeRastreavel> entrada, DateTime agora)
     {
         var propriedade = entrada.Property(nameof(EntidadeSincronizavel.VersoesCampos));
+
+        if (propriedade.IsModified)
+            return;
         var versoes = new Dictionary<string, DateTime>((Dictionary<string, DateTime>)propriedade.CurrentValue!);
 
         foreach (var campo in SerializadorAuditoria.CamposAlterados(entrada))
