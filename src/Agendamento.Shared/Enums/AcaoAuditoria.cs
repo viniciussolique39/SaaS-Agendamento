@@ -10,5 +10,6 @@ public enum AcaoAuditoria
     FalhaLogin,
     Logout,
     Sincronizou,
-    Backup
+    Backup,
+    Conflito
 }
