@@ -1,0 +1,60 @@
+@using AgendamentoLocal.Server.Features.Backups
+
+<div class="cartao secao">
+    <div class="cabecalho" style="margin-bottom:.5rem">
+        <h2 style="margin:0">Backups</h2>
+        <button class="botao primario" disabled="@_ocupado" @onclick="CriarAsync">Fazer backup agora</button>
+    </div>
+    <p class="suave">Um backup automático é feito todo dia e os 30 mais recentes são mantidos.</p>
+    <Alerta Mensagem="@_erro" />
+    <Alerta Tipo="ok" Mensagem="@_ok" />
+
+    <table class="tabela">
+        <thead><tr><th>Arquivo</th><th>Criado em</th><th>Tamanho</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var b in _backups)
+            {
+                <tr>
+                    <td>@b.Arquivo</td>
+                    <td>@b.CriadoEm.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                    <td>@($"{b.TamanhoBytes / 1024.0 / 1024.0:0.0} MB")</td>
+                    <td class="acoes"><BotaoExcluir Texto="Restaurar" AoConfirmar="() => RestaurarAsync(b.Arquivo)" /></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    @if (_backups.Count == 0)
+    {
+        <div class="vazio">Nenhum backup ainda.</div>
+    }
+</div>
+
+@code {
+    List<BackupDto> _backups = [];
+    bool _ocupado;
+    string? _erro;
+    string? _ok;
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+
+    async Task CarregarAsync() => _backups = await Ops.Executar((BackupService s) => Task.FromResult(s.Listar()));
+
+    async Task CriarAsync()
+    {
+        _ocupado = true;
+        var backup = await Ops.Executar((BackupService s) => s.CriarAsync());
+        _ok = $"Backup {backup.Arquivo} criado.";
+        _ocupado = false;
+        await CarregarAsync();
+    }
+
+    async Task RestaurarAsync(string arquivo)
+    {
+        _ocupado = true;
+        var resultado = await Ops.Executar((BackupService s) => s.RestaurarAsync(arquivo));
+        _ocupado = false;
+        _erro = resultado.Erro?.Mensagem;
+        _ok = resultado.Sucesso ? $"Banco restaurado de {arquivo}. Um backup do estado anterior foi guardado." : null;
+        await CarregarAsync();
+    }
+}

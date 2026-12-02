@@ -7,13 +7,10 @@ using AgendamentoLocal.Server.Features.Comum;
 using AgendamentoLocal.Server.Portal;
 
 var builder = WebApplication.CreateBuilder(args);
+var (_, caminhos) = builder.ConfigurarHospedagem();
 
-var opcoes = builder.Configuration.GetSection(OpcoesAgendamento.Secao).Get<OpcoesAgendamento>() ?? new();
-var caminhoBanco = opcoes.CaminhoBanco(builder.Environment.ContentRootPath);
-
-builder.WebHost.UseUrls($"http://0.0.0.0:{opcoes.Porta}");
 builder.Services.AddHttpContextAccessor();
-builder.Services.AddDados(caminhoBanco);
+builder.Services.AddDados(caminhos.ConexaoBanco);
 builder.Services.AddAutenticacao();
 builder.Services.AddApi();
 builder.Services.AddFuncionalidades();
@@ -29,6 +26,7 @@ if (args.Contains(DemonstracaoExtensions.Argumento))
     return;
 }
 
+app.UsarEncerramentoLimpo();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseAutenticacao();

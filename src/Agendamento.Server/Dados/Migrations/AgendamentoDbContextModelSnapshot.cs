@@ -815,6 +815,9 @@ namespace AgendamentoLocal.Server.Dados.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("IntervaloSincronizacaoMinutos")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Nome")
                         .IsRequired()
                         .HasMaxLength(120)
