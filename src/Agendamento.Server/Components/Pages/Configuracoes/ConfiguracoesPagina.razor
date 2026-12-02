@@ -1,0 +1,89 @@
+@page "/configuracoes"
+@attribute [Authorize(Policy = Politicas.Administrador)]
+@using AgendamentoLocal.Server.Configuracao
+@using AgendamentoLocal.Server.Features.Negocios
+@using AgendamentoLocal.Server.Features.Sync
+@using AgendamentoLocal.Shared.Contratos.Negocio
+@inject OpcoesAgendamento Opcoes
+@inject Caminhos Caminhos
+
+<PageTitle>Configurações</PageTitle>
+
+<div class="cabecalho"><h1>Configurações</h1></div>
+
+<div class="duas-colunas">
+    <div class="cartao">
+        <h2>Dados do negócio</h2>
+        <Alerta Mensagem="@_erro" />
+        <Alerta Tipo="ok" Mensagem="@_ok" />
+        @if (_form is not null)
+        {
+            <div class="campo"><label>Nome</label><input @bind="_form.Nome" /></div>
+            <div class="campo"><label>Telefone</label><input @bind="_form.Telefone" /></div>
+            <div class="campo"><label>Endereço</label><input @bind="_form.Endereco" /></div>
+            <div class="linha">
+                <div class="campo">
+                    <label>Fuso horário</label>
+                    <select @bind="_form.FusoHorario">
+                        @foreach (var fuso in NegocioService.FusosBrasileiros)
+                        {
+                            <option value="@fuso">@fuso</option>
+                        }
+                    </select>
+                </div>
+                <div class="campo"><label>Sincronizar o app a cada (min)</label><input type="number" min="1" max="240" @bind="_form.Intervalo" /></div>
+            </div>
+            <button class="botao primario" @onclick="SalvarAsync">Salvar</button>
+        }
+    </div>
+
+    <div class="cartao">
+        <h2>Servidor</h2>
+        <table class="tabela">
+            <tr><td class="suave">Versão</td><td>@PingEndpoints.Versao</td></tr>
+            <tr><td class="suave">Porta</td><td>@Opcoes.Porta <span class="suave">(altere no appsettings.json e reinicie o serviço)</span></td></tr>
+            <tr><td class="suave">Banco de dados</td><td>@Caminhos.Banco</td></tr>
+            <tr><td class="suave">Logs</td><td>@Caminhos.Logs</td></tr>
+            <tr><td class="suave">Backups</td><td>@Caminhos.Backups</td></tr>
+            <tr><td class="suave">ServerId</td><td>@_serverId</td></tr>
+        </table>
+    </div>
+</div>
+
+<PainelBackups />
+
+@code {
+    NegocioForm? _form;
+    Guid _serverId;
+    string? _erro;
+    string? _ok;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var negocio = await Ops.Executar((NegocioService s) => s.ObterAsync());
+        _serverId = negocio.ServerId;
+        _form = new() { Nome = negocio.Nome, Telefone = Telefone.Formatar(negocio.Telefone), Endereco = negocio.Endereco, FusoHorario = negocio.FusoHorario, Intervalo = negocio.IntervaloSincronizacaoMinutos };
+    }
+
+    async Task SalvarAsync()
+    {
+        var dados = new SalvarNegocio(_form!.Nome, _form.Telefone, _form.Endereco, _form.FusoHorario, _form.Intervalo);
+        _ok = null;
+
+        if ((_erro = Validacao.PrimeiroErro(dados)) is not null)
+            return;
+
+        var resultado = await Ops.Executar((NegocioService s) => s.AtualizarAsync(dados));
+        _erro = resultado.Erro?.Mensagem;
+        _ok = resultado.Sucesso ? "Configurações salvas." : null;
+    }
+
+    sealed class NegocioForm
+    {
+        public string Nome { get; set; } = "";
+        public string? Telefone { get; set; }
+        public string? Endereco { get; set; }
+        public string FusoHorario { get; set; } = "";
+        public int Intervalo { get; set; }
+    }
+}
