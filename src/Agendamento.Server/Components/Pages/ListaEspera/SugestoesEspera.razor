@@ -1,0 +1,47 @@
+@using AgendamentoLocal.Server.Features.ListaEspera
+@using AgendamentoLocal.Shared.Contratos.ListaEspera
+
+@if (_sugestoes.Count > 0)
+{
+    <div class="alerta ok">
+        <strong>Horário liberado!</strong> Quem da lista de espera combina com @HoraLocal.Formatar(Inicio, Fuso, "HH:mm"):
+        <table class="tabela" style="margin-top:.5rem">
+            @foreach (var s in _sugestoes)
+            {
+                <tr>
+                    <td><strong>@s.ClienteNome</strong> <span class="suave">@Telefone.Formatar(s.ClienteTelefone)</span></td>
+                    <td>@s.ServicoNome</td>
+                    <td class="suave">@s.FaixaInicio.ToString("HH:mm")–@s.FaixaFim.ToString("HH:mm")</td>
+                    <td class="acoes"><button class="botao pequeno primario" @onclick="() => EncaixarAsync(s)">Encaixar</button></td>
+                </tr>
+            }
+        </table>
+    </div>
+}
+<Alerta Mensagem="@_erro" />
+
+@code {
+    [Parameter, EditorRequired] public Guid ProfissionalId { get; set; }
+    [Parameter, EditorRequired] public DateTime Inicio { get; set; }
+    [Parameter, EditorRequired] public DateTime Fim { get; set; }
+    [Parameter, EditorRequired] public TimeZoneInfo Fuso { get; set; } = TimeZoneInfo.Utc;
+    [Parameter] public EventCallback AoEncaixar { get; set; }
+
+    List<ListaEsperaDto> _sugestoes = [];
+    string? _erro;
+
+    protected override async Task OnParametersSetAsync() =>
+        _sugestoes = await Ops.Executar((ListaEsperaService s) => s.SugestoesAsync(ProfissionalId, Inicio, Fim));
+
+    async Task EncaixarAsync(ListaEsperaDto espera)
+    {
+        var resultado = await Ops.Executar((ListaEsperaService s) => s.EncaixarAsync(espera.Id, new Encaixar(ProfissionalId, Inicio)));
+        _erro = resultado.Erro?.Mensagem;
+
+        if (resultado.Sucesso)
+        {
+            _sugestoes.Clear();
+            await AoEncaixar.InvokeAsync();
+        }
+    }
+}

@@ -1,0 +1,93 @@
+@page "/clientes/importar"
+@attribute [Authorize(Policy = Politicas.Gestao)]
+@using AgendamentoLocal.Server.Features.Importacao
+@using AgendamentoLocal.Shared.Contratos.Importacao
+
+<PageTitle>Importar clientes</PageTitle>
+
+<div class="cabecalho">
+    <div>
+        <a href="/clientes" class="suave">← Clientes</a>
+        <h1>Importar clientes</h1>
+    </div>
+</div>
+
+<div class="cartao">
+    <p class="suave">Planilha .xlsx ou .csv com uma linha de cabeçalho. Colunas aceitas: nome, telefone/WhatsApp, e-mail, nascimento e observações. Telefones já cadastrados são pulados.</p>
+    <InputFile OnChange="EnviarAsync" accept=".xlsx,.csv" />
+    <Alerta Mensagem="@_erro" />
+</div>
+
+@if (_previa is { } p && _resultado is null)
+{
+    <div class="cartao secao">
+        <h2>@p.Arquivo · @p.TotalLinhas linha(s)</h2>
+        <div class="linha">
+            @foreach (var campo in CamposImportacao.Todos)
+            {
+                <div class="campo">
+                    <label>@Rotulo(campo)</label>
+                    <select value="@p.Mapeamento[campo]" @onchange="e => p.Mapeamento[campo] = int.TryParse(e.Value?.ToString(), out var i) ? i : null">
+                        <option value="">(não importar)</option>
+                        @for (var i = 0; i < p.Colunas.Count; i++) { <option value="@i">@p.Colunas[i]</option> }
+                    </select>
+                </div>
+            }
+        </div>
+        <div style="overflow-x:auto">
+            <table class="tabela">
+                <thead><tr>@foreach (var c in p.Colunas) { <th>@c</th> }</tr></thead>
+                <tbody>@foreach (var linha in p.Amostra) { <tr>@foreach (var celula in linha) { <td>@celula</td> }</tr> }</tbody>
+            </table>
+        </div>
+        <button class="botao primario secao" @onclick="ConfirmarAsync">Importar @p.TotalLinhas linha(s)</button>
+    </div>
+}
+
+@if (_resultado is { } r)
+{
+    <div class="cartao secao">
+        <Alerta Tipo="ok" Mensagem="@($"{r.Importadas} cliente(s) importado(s), {r.Duplicadas} duplicado(s) pulado(s), {r.Erros.Count} linha(s) com erro.")" />
+        @if (r.Erros.Count > 0)
+        {
+            <table class="tabela">
+                <thead><tr><th>Linha</th><th>Problema</th></tr></thead>
+                <tbody>@foreach (var e in r.Erros) { <tr><td>@e.Linha</td><td>@e.Mensagem</td></tr> }</tbody>
+            </table>
+        }
+    </div>
+}
+
+@code {
+    const long TamanhoMaximo = 10 * 1024 * 1024;
+
+    PreviaImportacao? _previa;
+    ResultadoImportacao? _resultado;
+    string? _erro;
+
+    async Task EnviarAsync(InputFileChangeEventArgs evento)
+    {
+        (_previa, _resultado) = (null, null);
+        await using var envio = evento.File.OpenReadStream(TamanhoMaximo);
+        using var memoria = new MemoryStream();
+        await envio.CopyToAsync(memoria);
+        memoria.Position = 0;
+
+        var resultado = await Ops.Executar((ImportacaoClientesService s) => Task.FromResult(s.Previa(memoria, evento.File.Name)));
+        (_erro, _previa) = (resultado.Erro?.Mensagem, resultado.Valor);
+    }
+
+    async Task ConfirmarAsync()
+    {
+        var resultado = await Ops.Executar((ImportacaoClientesService s) => s.ConfirmarAsync(new ConfirmarImportacao(_previa!.Id, _previa.Mapeamento)));
+        (_erro, _resultado) = (resultado.Erro?.Mensagem, resultado.Valor);
+    }
+
+    static string Rotulo(string campo) => campo switch
+    {
+        CamposImportacao.Telefone => "Telefone / WhatsApp",
+        CamposImportacao.Email => "E-mail",
+        CamposImportacao.Observacoes => "Observações",
+        _ => campo
+    };
+}

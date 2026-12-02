@@ -16,4 +16,5 @@ public sealed record AgendamentoDto(
     string? MotivoCancelamento,
     bool EmConflito,
     bool Encaixe,
-    List<AgendamentoServicoDto> Servicos);
+    List<AgendamentoServicoDto> Servicos,
+    Guid? RecorrenciaId = null);

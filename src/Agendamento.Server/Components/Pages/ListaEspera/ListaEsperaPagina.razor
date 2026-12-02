@@ -1,0 +1,134 @@
+@page "/lista-espera"
+@attribute [Authorize]
+@using AgendamentoLocal.Server.Components.Pages.Agenda
+@using AgendamentoLocal.Server.Features.Comum
+@using AgendamentoLocal.Server.Features.ListaEspera
+@using AgendamentoLocal.Server.Features.Profissionais
+@using AgendamentoLocal.Server.Features.Servicos
+@using AgendamentoLocal.Shared.Contratos.Clientes
+@using AgendamentoLocal.Shared.Contratos.ListaEspera
+@using AgendamentoLocal.Shared.Contratos.Profissionais
+@using AgendamentoLocal.Shared.Contratos.Servicos
+
+<PageTitle>Lista de espera</PageTitle>
+
+<div class="cabecalho">
+    <h1>Lista de espera</h1>
+    <div class="barra">
+        <input type="date" style="width:auto" @bind="_data" @bind:after="CarregarAsync" />
+        <button class="botao primario" @onclick="() => _nova = true">Adicionar à lista</button>
+    </div>
+</div>
+
+<p class="suave">Quando um agendamento é cancelado, quem combina com o horário liberado aparece na hora para encaixar.</p>
+<Alerta Mensagem="@_erro" />
+
+<div class="cartao">
+    <table class="tabela">
+        <thead><tr><th>Cliente</th><th>Serviço</th><th>Profissional</th><th>Faixa de horário</th><th>Situação</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var e in _lista)
+            {
+                <tr>
+                    <td><strong>@e.ClienteNome</strong><div class="suave">@Telefone.Formatar(e.ClienteTelefone) @e.Observacao</div></td>
+                    <td>@e.ServicoNome</td>
+                    <td>@(e.ProfissionalNome ?? "Qualquer um")</td>
+                    <td>@e.FaixaInicio.ToString("HH:mm") – @e.FaixaFim.ToString("HH:mm")</td>
+                    <td>@e.Status</td>
+                    <td class="acoes">
+                        @if (e.Status == StatusListaEspera.Aguardando)
+                        {
+                            <BotaoExcluir Texto="Tirar da lista" AoConfirmar="() => CancelarAsync(e.Id)" />
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    @if (_lista.Count == 0)
+    {
+        <div class="vazio">Ninguém na lista de espera neste dia.</div>
+    }
+</div>
+
+@if (_nova)
+{
+    <Modal Titulo="Adicionar à lista de espera" AoFechar="() => _nova = false">
+        <ChildContent>
+            <Alerta Mensagem="@_erroForm" />
+            <div class="campo"><label>Cliente</label><SeletorCliente @bind-Selecionado="_cliente" /></div>
+            <div class="linha">
+                <div class="campo">
+                    <label>Serviço</label>
+                    <select @bind="_servicoId">@foreach (var s in _servicos) { <option value="@s.Id">@s.Nome</option> }</select>
+                </div>
+                <div class="campo">
+                    <label>Profissional</label>
+                    <select @bind="_profissionalId">
+                        <option value="">Qualquer um</option>
+                        @foreach (var p in _profissionais) { <option value="@p.Id">@p.Nome</option> }
+                    </select>
+                </div>
+            </div>
+            <div class="linha">
+                <div class="campo"><label>Dia</label><input type="date" @bind="_dataNova" /></div>
+                <div class="campo"><label>A partir de</label><input type="time" @bind="_de" /></div>
+                <div class="campo"><label>Até</label><input type="time" @bind="_ate" /></div>
+            </div>
+            <div class="campo"><label>Observação</label><input @bind="_observacao" /></div>
+        </ChildContent>
+        <Rodape><button class="botao primario" @onclick="AdicionarAsync">Adicionar</button></Rodape>
+    </Modal>
+}
+
+@code {
+    List<ListaEsperaDto> _lista = [];
+    List<ServicoDto> _servicos = [];
+    List<ProfissionalDto> _profissionais = [];
+    DateOnly _data;
+    DateOnly _dataNova;
+    ClienteDto? _cliente;
+    Guid _servicoId;
+    Guid? _profissionalId;
+    TimeOnly _de = new(9, 0);
+    TimeOnly _ate = new(18, 0);
+    string? _observacao;
+    bool _nova;
+    string? _erro;
+    string? _erroForm;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _data = _dataNova = HoraLocal.Hoje(await Ops.Executar((FusoHorarioNegocio f) => f.ObterAsync()));
+        _servicos = await Ops.Executar((ServicoService s) => s.ListarAsync());
+        _profissionais = await Ops.Executar((ProfissionalService s) => s.ListarAsync());
+        _servicoId = _servicos.FirstOrDefault()?.Id ?? Guid.Empty;
+        await CarregarAsync();
+    }
+
+    async Task CarregarAsync() => _lista = await Ops.Executar((ListaEsperaService s) => s.ListarAsync(_data, null));
+
+    async Task AdicionarAsync()
+    {
+        if (_cliente is null)
+        {
+            _erroForm = "Escolha o cliente.";
+            return;
+        }
+
+        var resultado = await Ops.Executar((ListaEsperaService s) => s.CriarAsync(new NovaEspera(_cliente.Id, _servicoId, _profissionalId, _dataNova, _de, _ate, _observacao)));
+        _erroForm = resultado.Erro?.Mensagem;
+
+        if (resultado.Sucesso)
+        {
+            (_nova, _data, _cliente, _observacao) = (false, _dataNova, null, null);
+            await CarregarAsync();
+        }
+    }
+
+    async Task CancelarAsync(Guid id)
+    {
+        _erro = (await Ops.Executar((ListaEsperaService s) => s.CancelarAsync(id))).Erro?.Mensagem;
+        await CarregarAsync();
+    }
+}
