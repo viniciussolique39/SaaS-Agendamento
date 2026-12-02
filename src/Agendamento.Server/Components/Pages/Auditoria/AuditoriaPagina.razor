@@ -1,0 +1,132 @@
+@page "/auditoria"
+@attribute [Authorize(Policy = Politicas.Administrador)]
+@using AgendamentoLocal.Server.Features.AuditoriaConsulta
+@using AgendamentoLocal.Server.Features.Comum
+@using AgendamentoLocal.Shared.Contratos.Auditoria
+
+<PageTitle>Auditoria</PageTitle>
+
+<div class="cabecalho">
+    <h1>Auditoria</h1>
+    <a class="botao" href="@UrlCsv" target="_blank">Exportar CSV</a>
+</div>
+
+<div class="abas">
+    <button class="@(_lixeira ? "" : "ativa")" @onclick="() => _lixeira = false">Registro de alterações</button>
+    <button class="@(_lixeira ? "ativa" : "")" @onclick="AbrirLixeiraAsync">Excluídos (restaurar)</button>
+</div>
+
+@if (!_lixeira)
+{
+    <div class="cartao">
+        <div class="linha">
+            <div class="campo"><label>De</label><input type="date" @bind="_de" /></div>
+            <div class="campo"><label>Até</label><input type="date" @bind="_ate" /></div>
+            <div class="campo"><label>Usuário</label><input @bind="_usuario" placeholder="Nome" /></div>
+            <div class="campo">
+                <label>Entidade</label>
+                <select @bind="_entidade"><option value="">Todas</option>@foreach (var e in _entidades) { <option value="@e">@e</option> }</select>
+            </div>
+            <div class="campo">
+                <label>Ação</label>
+                <select @bind="_acao"><option value="">Todas</option>@foreach (var a in Enum.GetValues<AcaoAuditoria>()) { <option value="@a">@a</option> }</select>
+            </div>
+            <div class="campo"><label>&nbsp;</label><button class="botao primario" @onclick="() => CarregarAsync(1)">Filtrar</button></div>
+        </div>
+    </div>
+
+    <div class="cartao secao" style="overflow-x:auto">
+        <table class="tabela">
+            <thead><tr><th>Quando</th><th>Quem</th><th>Origem</th><th>Ação</th><th>Registro</th><th>Antes</th><th>Depois</th></tr></thead>
+            <tbody>
+                @foreach (var a in _pagina?.Itens ?? [])
+                {
+                    <tr>
+                        <td>@HoraLocal.Formatar(a.DataHora, _fuso, "dd/MM/yy HH:mm:ss")</td>
+                        <td>@(a.Usuario ?? "Sistema")<div class="suave">@a.Ip</div></td>
+                        <td>@a.Origem</td>
+                        <td><strong>@a.Acao</strong></td>
+                        <td>@a.Entidade<div class="suave">@a.RegistroId?[..Math.Min(8, a.RegistroId.Length)]</div></td>
+                        <td><pre class="json">@a.Antes</pre></td>
+                        <td><pre class="json">@a.Depois</pre></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        @if (_pagina is { } p)
+        {
+            <div class="barra secao">
+                <button class="botao pequeno" disabled="@(p.Pagina == 1)" @onclick="() => CarregarAsync(p.Pagina - 1)">◀ Anterior</button>
+                <span class="suave">Página @p.Pagina de @Math.Max(1, (int)Math.Ceiling(p.Total / (double)p.TamanhoPagina)) · @p.Total registro(s)</span>
+                <button class="botao pequeno" disabled="@(p.Pagina * p.TamanhoPagina >= p.Total)" @onclick="() => CarregarAsync(p.Pagina + 1)">Próxima ▶</button>
+            </div>
+        }
+    </div>
+}
+else
+{
+    <Alerta Mensagem="@_erro" />
+    <div class="cartao">
+        <table class="tabela">
+            <thead><tr><th>Tipo</th><th>Registro</th><th>Excluído em</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var item in _excluidos)
+                {
+                    <tr>
+                        <td>@item.Tipo</td>
+                        <td><strong>@item.Descricao</strong></td>
+                        <td>@HoraLocal.Formatar(item.ExcluidoEm, _fuso)</td>
+                        <td class="acoes"><button class="botao pequeno" @onclick="() => RestaurarAsync(item)">Restaurar</button></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        @if (_excluidos.Count == 0)
+        {
+            <div class="vazio">Nenhum registro excluído.</div>
+        }
+    </div>
+}
+
+@code {
+    TimeZoneInfo _fuso = TimeZoneInfo.Utc;
+    PaginaAuditoria? _pagina;
+    List<string> _entidades = [];
+    List<ItemExcluido> _excluidos = [];
+    DateOnly? _de;
+    DateOnly? _ate;
+    string? _usuario;
+    string? _entidade;
+    string? _acao;
+    bool _lixeira;
+    string? _erro;
+
+    FiltroAuditoria Filtro => new(
+        _de is { } de ? HoraLocal.ParaUtc(de, TimeOnly.MinValue, _fuso) : null,
+        _ate is { } ate ? HoraLocal.ParaUtc(ate.AddDays(1), TimeOnly.MinValue, _fuso) : null,
+        _usuario, null, _entidade, _acao);
+
+    string UrlCsv =>
+        $"/api/auditoria/csv?de={Filtro.De:O}&ate={Filtro.Ate:O}&usuario={Uri.EscapeDataString(_usuario ?? "")}&entidade={_entidade}&acao={_acao}";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _fuso = await Ops.Executar((FusoHorarioNegocio f) => f.ObterAsync());
+        _entidades = await Ops.Executar((AuditoriaService s) => s.EntidadesAsync());
+        await CarregarAsync(1);
+    }
+
+    async Task CarregarAsync(int pagina) => _pagina = await Ops.Executar((AuditoriaService s) => s.ListarAsync(Filtro, pagina));
+
+    async Task AbrirLixeiraAsync()
+    {
+        _lixeira = true;
+        _excluidos = await Ops.Executar((LixeiraService s) => s.ListarAsync());
+    }
+
+    async Task RestaurarAsync(ItemExcluido item)
+    {
+        _erro = (await Ops.Executar((LixeiraService s) => s.RestaurarAsync(item.Tipo, item.Id))).Erro?.Mensagem;
+        await AbrirLixeiraAsync();
+    }
+}

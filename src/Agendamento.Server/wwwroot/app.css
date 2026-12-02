@@ -182,3 +182,15 @@ input[type=checkbox] { width: auto; }
 .secao { margin-top: 1.5rem; }
 .duas-colunas { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
 @media (max-width: 900px) { .duas-colunas { grid-template-columns: 1fr; } }
+
+/* Gráficos de barras (uma série: um tom só, valor em texto ao lado) */
+.barras { display: grid; gap: .45rem; }
+.barra-linha { display: grid; grid-template-columns: minmax(90px, 30%) 1fr auto; gap: .6rem; align-items: center; font-size: .88rem; }
+.barra-linha .rotulo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.barra-trilho { height: 14px; }
+.barra-valor { height: 14px; background: var(--primaria); border-radius: 0 4px 4px 0; min-width: 2px; }
+.barra-linha:hover .barra-valor { filter: brightness(1.15); }
+.abas { display: flex; gap: .25rem; border-bottom: 1px solid var(--borda); margin-bottom: 1rem; flex-wrap: wrap; }
+.abas button { background: none; border: 0; padding: .6rem .9rem; font: inherit; color: var(--texto-suave); cursor: pointer; border-bottom: 2px solid transparent; }
+.abas button.ativa { color: var(--primaria); border-bottom-color: var(--primaria); font-weight: 600; }
+pre.json { white-space: pre-wrap; word-break: break-all; font-size: .78rem; margin: 0; max-width: 360px; }

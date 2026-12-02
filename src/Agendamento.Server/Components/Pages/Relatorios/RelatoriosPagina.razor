@@ -1,0 +1,128 @@
+@page "/relatorios"
+@attribute [Authorize(Policy = Politicas.Gestao)]
+@using AgendamentoLocal.Server.Features.Comum
+@using AgendamentoLocal.Server.Features.Relatorios
+@using AgendamentoLocal.Shared.Contratos.Relatorios
+
+<PageTitle>Relatórios</PageTitle>
+
+<div class="cabecalho">
+    <h1>Relatórios</h1>
+    <div class="barra">
+        <div class="grupo-botoes">
+            <button class="botao" @onclick="() => PeriodoAsync(7)">7 dias</button>
+            <button class="botao" @onclick="() => PeriodoAsync(30)">30 dias</button>
+            <button class="botao" @onclick="() => PeriodoAsync(90)">90 dias</button>
+        </div>
+        <input type="date" style="width:auto" @bind="_de" @bind:after="CarregarAsync" />
+        <span class="suave">até</span>
+        <input type="date" style="width:auto" @bind="_ate" @bind:after="CarregarAsync" />
+    </div>
+</div>
+
+<div class="abas">
+    <button class="@(_aba == 0 ? "ativa" : "")" @onclick="() => _aba = 0">Faturamento</button>
+    <button class="@(_aba == 1 ? "ativa" : "")" @onclick="() => _aba = 1">Profissionais e comissões</button>
+    <button class="@(_aba == 2 ? "ativa" : "")" @onclick="() => _aba = 2">Clientes</button>
+</div>
+
+@if (_aba == 0 && _faturamento is { } f)
+{
+    <div class="grade-cartoes">
+        <div class="cartao indicador"><div class="rotulo">Faturamento</div><div class="valor">@FormatoBrasil.Moeda(f.Total)</div></div>
+        <div class="cartao indicador"><div class="rotulo">Atendimentos</div><div class="valor">@f.Atendimentos</div></div>
+        <div class="cartao indicador"><div class="rotulo">Ticket médio</div><div class="valor">@FormatoBrasil.Moeda(f.TicketMedio)</div></div>
+        <div class="cartao indicador"><div class="rotulo">Descontos dados</div><div class="valor">@FormatoBrasil.Moeda(f.Descontos)</div></div>
+    </div>
+    <div class="cartao"><h2>Faturamento por dia</h2><Barras Itens="f.PorDia" Unidade="atendimento(s)" Rotulo="DiaCurto" /></div>
+    <div class="duas-colunas secao">
+        <div class="cartao"><h2>Por serviço</h2><Barras Itens="f.PorServico" /></div>
+        <div class="cartao"><h2>Por forma de pagamento</h2><Barras Itens="f.PorForma" Unidade="pagamento(s)" /></div>
+    </div>
+    <div class="cartao secao"><h2>Produtos vendidos</h2><Barras Itens="f.PorProduto" /></div>
+}
+
+@if (_aba == 1)
+{
+    <div class="cartao">
+        <table class="tabela">
+            <thead><tr><th>Profissional</th><th>Atendimentos</th><th>Faturamento (serviços)</th><th>Comissão</th><th>Faltas</th><th>Cancelamentos</th></tr></thead>
+            <tbody>
+                @foreach (var p in _profissionais)
+                {
+                    <tr>
+                        <td><strong>@p.Nome</strong></td>
+                        <td>@p.Atendimentos</td>
+                        <td>@FormatoBrasil.Moeda(p.Faturamento)</td>
+                        <td>@FormatoBrasil.Moeda(p.Comissao) <span class="suave">(@p.ComissaoPercentual.ToString("0.##")%)</span></td>
+                        <td>@p.Faltas</td>
+                        <td>@p.Cancelamentos</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@if (_aba == 2 && _clientes is { } c)
+{
+    <div class="grade-cartoes">
+        <div class="cartao indicador"><div class="rotulo">Clientes novos</div><div class="valor">@c.Novos</div></div>
+        <div class="cartao indicador"><div class="rotulo">Clientes recorrentes</div><div class="valor">@c.Recorrentes</div></div>
+        <div class="cartao indicador"><div class="rotulo">Taxa de faltas</div><div class="valor">@c.TaxaFaltas.ToString("0.#")%</div></div>
+        <div class="cartao indicador"><div class="rotulo">Taxa de cancelamentos</div><div class="valor">@c.TaxaCancelamentos.ToString("0.#")%</div></div>
+    </div>
+    <div class="cartao">
+        <div class="cabecalho" style="margin-bottom:.5rem">
+            <h2 style="margin:0">Clientes sumidos</h2>
+            <div class="barra"><span class="suave">sem vir há pelo menos</span><input type="number" min="7" style="width:90px" @bind="_diasSumido" @bind:after="CarregarAsync" /><span class="suave">dias</span></div>
+        </div>
+        <table class="tabela">
+            <thead><tr><th>Cliente</th><th>Telefone</th><th>Última visita</th><th>Dias sem vir</th></tr></thead>
+            <tbody>
+                @foreach (var s in c.Sumidos)
+                {
+                    <tr><td><a href="/clientes/@s.Id">@s.Nome</a></td><td>@Telefone.Formatar(s.Telefone)</td><td>@HoraLocal.Formatar(s.UltimaVisita, _fuso, "dd/MM/yyyy")</td><td>@s.DiasSemVir</td></tr>
+                }
+            </tbody>
+        </table>
+        @if (c.Sumidos.Count == 0)
+        {
+            <div class="vazio">Nenhum cliente sumido.</div>
+        }
+    </div>
+}
+
+@code {
+    TimeZoneInfo _fuso = TimeZoneInfo.Utc;
+    DateOnly _de;
+    DateOnly _ate;
+    int _aba;
+    int _diasSumido = 45;
+    RelatorioFaturamento? _faturamento;
+    List<LinhaProfissional> _profissionais = [];
+    RelatorioClientes? _clientes;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _fuso = await Ops.Executar((FusoHorarioNegocio f) => f.ObterAsync());
+        await PeriodoAsync(30);
+    }
+
+    Task PeriodoAsync(int dias)
+    {
+        _ate = HoraLocal.Hoje(_fuso);
+        _de = _ate.AddDays(-(dias - 1));
+        return CarregarAsync();
+    }
+
+    async Task CarregarAsync()
+    {
+        _faturamento = await Ops.Executar((RelatorioService s) => s.FaturamentoAsync(_de, _ate));
+        _profissionais = await Ops.Executar((RelatorioService s) => s.ProfissionaisAsync(_de, _ate));
+        _clientes = await Ops.Executar((RelatorioService s) => s.ClientesAsync(_de, _ate, _diasSumido));
+    }
+
+    static string DiaCurto(string chave) =>
+        DateOnly.TryParse(chave, out var dia) ? dia.ToString("ddd dd/MM", FormatoBrasil.Cultura) : chave;
+}

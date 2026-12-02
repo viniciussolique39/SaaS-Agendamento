@@ -1,0 +1,27 @@
+@using AgendamentoLocal.Shared.Contratos.Relatorios
+
+@* Uma série só: um tom, sem legenda; o valor fica em texto ao lado e a dica mostra os detalhes. *@
+<div class="barras" role="list">
+    @foreach (var item in Itens)
+    {
+        <div class="barra-linha" role="listitem" title="@($"{Rotulo(item.Chave)}: {FormatoBrasil.Moeda(item.Valor)} em {item.Quantidade} {Unidade}")">
+            <span class="rotulo">@Rotulo(item.Chave)</span>
+            <div class="barra-trilho"><div class="barra-valor" style="width:@(Largura(item.Valor))%"></div></div>
+            <span>@FormatoBrasil.Moeda(item.Valor)</span>
+        </div>
+    }
+</div>
+@if (Itens.Count == 0)
+{
+    <div class="vazio">Sem dados no período.</div>
+}
+
+@code {
+    [Parameter, EditorRequired] public List<ValorPorChave> Itens { get; set; } = [];
+    [Parameter] public string Unidade { get; set; } = "item(ns)";
+    [Parameter] public Func<string, string> Rotulo { get; set; } = chave => chave;
+
+    decimal Maximo => Itens.Count == 0 ? 1 : Math.Max(1, Itens.Max(i => i.Valor));
+
+    string Largura(decimal valor) => (valor / Maximo * 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+}
