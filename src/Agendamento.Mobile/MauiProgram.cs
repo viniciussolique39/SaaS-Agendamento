@@ -1,10 +1,13 @@
 using AgendamentoLocal.Mobile.Dados;
 using AgendamentoLocal.Mobile.Interface;
 using AgendamentoLocal.Mobile.Servicos;
+using AgendamentoLocal.Mobile.Sincronizacao;
 using AgendamentoLocal.Mobile.ViewModels.Agenda;
 using AgendamentoLocal.Mobile.ViewModels.Clientes;
 using AgendamentoLocal.Mobile.ViewModels.Infra;
+using AgendamentoLocal.Mobile.ViewModels.Sincronizacao;
 using AgendamentoLocal.Mobile.Views;
+using ZXing.Net.Maui.Controls;
 
 namespace AgendamentoLocal.Mobile;
 
@@ -13,9 +16,10 @@ public static class MauiProgram
     public static MauiApp CreateMauiApp()
     {
         var builder = MauiApp.CreateBuilder();
-        builder.UseMauiApp<App>();
+        builder.UseMauiApp<App>().UseBarcodeReader();
 
         RegistrarDados(builder.Services);
+        RegistrarSincronizacao(builder.Services);
         RegistrarTelas(builder.Services);
 
         return builder.Build();
@@ -37,8 +41,22 @@ public static class MauiProgram
         services.AddSingleton<IDialogos, DialogosShell>();
     }
 
+    static void RegistrarSincronizacao(IServiceCollection services)
+    {
+        services.AddSingleton(new HttpClient { Timeout = TimeSpan.FromSeconds(30) });
+        services.AddSingleton<ApiServidor>();
+        services.AddSingleton<IBloqueioMulticast, BloqueioMulticastAndroid>();
+        services.AddSingleton<DescobertaServidor>();
+        services.AddSingleton<ICofre, CofreSeguro>();
+        services.AddSingleton<EstadoSincronizacao>();
+        services.AddSingleton<MotorSincronizacao>();
+        services.AddSingleton<PareamentoApp>();
+        services.AddSingleton(p => new GatilhosSincronizacao(p.GetRequiredService<MotorSincronizacao>(), Application.Current!.Dispatcher));
+    }
+
     static void RegistrarTelas(IServiceCollection services)
     {
+        services.AddTransient<SincronizacaoViewModel>().AddTransient<SincronizacaoPage>().AddTransient<LeitorQrPage>();
         services.AddTransient<AgendaViewModel>().AddTransient<AgendaPage>();
         services.AddTransient<NovoAgendamentoViewModel>().AddTransient<NovoAgendamentoPage>();
         services.AddTransient<DetalhesAgendamentoViewModel>().AddTransient<DetalhesAgendamentoPage>();

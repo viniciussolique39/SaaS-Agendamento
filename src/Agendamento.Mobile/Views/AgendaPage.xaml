@@ -9,20 +9,25 @@
         <ToolbarItem Text="Novo" Command="{Binding NovoCommand}" />
     </ContentPage.ToolbarItems>
 
-    <Grid RowDefinitions="Auto,Auto,*" Padding="12" RowSpacing="8">
-        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
+    <Grid RowDefinitions="Auto,Auto,Auto,*" Padding="12" RowSpacing="8">
+        <HorizontalStackLayout Spacing="6">
+            <Ellipse WidthRequest="10" HeightRequest="10" Fill="{Binding Sincronizacao.Cor}" VerticalOptions="Center" />
+            <Label Text="{Binding Sincronizacao.Resumo}" Style="{StaticResource Suave}" />
+        </HorizontalStackLayout>
+
+        <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
             <Button Text="◀" Style="{StaticResource Secundario}" Command="{Binding MudarDiaCommand}" CommandParameter="{x:Int32 -1}" />
             <DatePicker Grid.Column="1" Date="{Binding Data}" Format="dd/MM/yyyy" HorizontalOptions="Center" />
             <Button Grid.Column="2" Text="Hoje" Style="{StaticResource Secundario}" Command="{Binding HojeCommand}" />
             <Button Grid.Column="3" Text="▶" Style="{StaticResource Secundario}" Command="{Binding MudarDiaCommand}" CommandParameter="{x:Int32 1}" />
         </Grid>
 
-        <VerticalStackLayout Grid.Row="1" Spacing="4">
+        <VerticalStackLayout Grid.Row="2" Spacing="4">
             <Label Text="{Binding Titulo}" Style="{StaticResource Titulo}" />
             <Picker ItemsSource="{Binding Profissionais}" SelectedItem="{Binding Profissional}" Title="Profissional" />
         </VerticalStackLayout>
 
-        <RefreshView Grid.Row="2" Command="{Binding CarregarCommand}" IsRefreshing="{Binding Carregando}">
+        <RefreshView Grid.Row="3" Command="{Binding CarregarCommand}" IsRefreshing="{Binding Carregando}">
             <CollectionView ItemsSource="{Binding Itens}" SelectionMode="None">
                 <CollectionView.EmptyView>
                     <Label Text="Nenhum agendamento neste dia." Style="{StaticResource Suave}" HorizontalOptions="Center" Margin="0,40" />

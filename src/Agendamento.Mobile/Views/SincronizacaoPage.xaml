@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:AgendamentoLocal.Mobile.ViewModels.Sincronizacao"
+             x:Class="AgendamentoLocal.Mobile.Views.SincronizacaoPage"
+             x:DataType="vm:SincronizacaoViewModel"
+             Title="Sincronização">
+    <ScrollView>
+        <VerticalStackLayout Padding="16" Spacing="10">
+            <Border Style="{StaticResource Cartao}">
+                <VerticalStackLayout Spacing="6">
+                    <HorizontalStackLayout Spacing="8">
+                        <Ellipse WidthRequest="12" HeightRequest="12" Fill="{Binding Estado.Cor}" VerticalOptions="Center" />
+                        <Label Text="{Binding Estado.Resumo}" FontAttributes="Bold" />
+                    </HorizontalStackLayout>
+                    <Label Text="{Binding Estado.Mensagem}" Style="{StaticResource Suave}" IsVisible="{Binding Estado.Mensagem, Converter={StaticResource TemValor}}" />
+                    <Label Text="{Binding Estado.Conflitos, StringFormat='{0} registro(s) recusado(s) pelo servidor'}" TextColor="{StaticResource Perigo}" FontSize="13" />
+                    <Button Text="Sincronizar agora" Command="{Binding SincronizarAgoraCommand}" Margin="0,6,0,0" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Label Text="Servidor" Style="{StaticResource Secao}" />
+            <Label Text="{Binding Servidor}" />
+            <Label Text="Usuário deste aparelho" Style="{StaticResource Secao}" />
+            <Label Text="{Binding Usuario}" />
+
+            <Label Text="Parear com o servidor" Style="{StaticResource Secao}" />
+            <Label Text="No portal, abra Dispositivos e gere um QR Code. O celular precisa estar no mesmo Wi-Fi do computador do servidor." Style="{StaticResource Suave}" />
+            <Button Text="Ler QR Code" Command="{Binding LerQrCodeCommand}" />
+            <Button Text="Digitar endereço e código" Style="{StaticResource Secundario}" Command="{Binding DigitarCodigoCommand}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

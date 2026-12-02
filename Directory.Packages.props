@@ -23,6 +23,7 @@
     <PackageVersion Include="Microsoft.Maui.Controls" Version="10.0.110" />
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageVersion Include="ZXing.Net.Maui.Controls" Version="0.10.4" />
+    <PackageVersion Include="Xamarin.AndroidX.Work.Runtime" Version="2.10.2.1" />
   </ItemGroup>
 
   <ItemGroup Label="Instalação">

@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- O servidor local usa HTTP. Texto claro só é liberado para endereços de rede local; o resto continua exigindo HTTPS. -->
+<!--
+  O servidor local usa HTTP. O Android não aceita faixas de IP aqui (192.168.0.0/16 etc.), então o texto claro
+  é liberado neste arquivo e a restrição "só rede local" é garantida pelo app em Sincronizacao/EnderecoLocal.cs:
+  nenhuma chamada sai para um endereço que não seja da rede local.
+-->
 <network-security-config>
-  <base-config cleartextTrafficPermitted="false" />
-  <domain-config cleartextTrafficPermitted="true">
-    <domain includeSubdomains="true">localhost</domain>
-    <domain includeSubdomains="true">10.0.2.2</domain>
-    <domain includeSubdomains="true">192.168.0.0</domain>
-    <domain includeSubdomains="true">local</domain>
-  </domain-config>
+  <base-config cleartextTrafficPermitted="true">
+    <trust-anchors>
+      <certificates src="system" />
+    </trust-anchors>
+  </base-config>
 </network-security-config>

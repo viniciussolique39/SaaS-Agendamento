@@ -1,13 +1,16 @@
 using System.Collections.ObjectModel;
 using AgendamentoLocal.Mobile.Servicos;
+using AgendamentoLocal.Mobile.Sincronizacao;
 using AgendamentoLocal.Mobile.ViewModels.Infra;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 namespace AgendamentoLocal.Mobile.ViewModels.Agenda;
 
-public sealed partial class AgendaViewModel(AgendaLocal agenda, CatalogoLocal catalogo, INavegacao navegacao) : ObservableObject
+public sealed partial class AgendaViewModel(AgendaLocal agenda, CatalogoLocal catalogo, EstadoSincronizacao estado, INavegacao navegacao) : ObservableObject
 {
+    public EstadoSincronizacao Sincronizacao => estado;
+
     TimeZoneInfo _fuso = TimeZoneInfo.Utc;
 
     [ObservableProperty]
