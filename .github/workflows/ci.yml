@@ -28,3 +28,58 @@ jobs:
 
       - name: Testar
         run: dotnet test --configuration Release --no-build
+
+  instalacao-windows:
+    # Gera a pasta final e testa de verdade a instalação como Serviço do Windows.
+    runs-on: windows-latest
+    needs: build-e-testes
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Gerar pasta final
+        run: ./build/build-release.ps1 -Versao "0.0.${{ github.run_number }}"
+
+      - name: Instalar
+        run: |
+          $p = Start-Process dist/Agendamento/Instalador.exe -ArgumentList "/silent" -Wait -PassThru
+          Get-Content C:\ProgramData\Agendamento\logs\instalacao-*.log
+          if ($p.ExitCode -ne 0) { throw "Instalador terminou com código $($p.ExitCode)" }
+
+      - name: Conferir serviço, recuperação e firewall
+        run: |
+          Get-Service AgendamentoService | Format-List Name, DisplayName, Status, StartType
+          sc.exe qc AgendamentoService
+          sc.exe qfailure AgendamentoService
+          Get-NetFirewallRule -DisplayName "Agendamento*" | Format-Table DisplayName, Enabled, Direction
+          Invoke-RestMethod http://localhost:3030/api/sync/ping
+          Restart-Service AgendamentoService
+          Start-Sleep -Seconds 5
+          Invoke-RestMethod http://localhost:3030/api/sync/ping
+
+      - name: Atualizar (instalar de novo por cima)
+        run: |
+          $p = Start-Process dist/Agendamento/Instalador.exe -ArgumentList "/silent" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Atualização terminou com código $($p.ExitCode)" }
+          if (-not (Test-Path C:\ProgramData\Agendamento\data\agendamento.db)) { throw "O banco sumiu na atualização" }
+
+      - name: Desinstalar mantendo os dados
+        run: |
+          $p = Start-Process dist/Agendamento/Desinstalador.exe -ArgumentList "/silent" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Desinstalador terminou com código $($p.ExitCode)" }
+          if (Get-Service AgendamentoService -ErrorAction SilentlyContinue) { throw "O serviço continua registrado" }
+          if (Test-Path "C:\Program Files\Agendamento") { throw "A pasta do programa não foi removida" }
+          if (-not (Test-Path C:\ProgramData\Agendamento\data\agendamento.db)) { throw "Os dados deveriam ter sido mantidos" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Agendamento-windows
+          path: dist/Agendamento
+          retention-days: 7
