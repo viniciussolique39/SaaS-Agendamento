@@ -1,0 +1,127 @@
+name: Release
+
+# Ao publicar uma tag (ex.: v1.0.0): APK assinado + pasta final do Windows compactada, anexados a uma GitHub Release.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Instalar workload do app Android
+        run: dotnet workload install maui-android
+
+      # Com os secrets ANDROID_KEYSTORE_BASE64 e ANDROID_KEYSTORE_SENHA o APK sai sempre com a mesma assinatura
+      # (necessário para atualizar o app por cima). Sem eles, gera uma chave só para esta versão.
+      - name: Preparar keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_SENHA: ${{ secrets.ANDROID_KEYSTORE_SENHA }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/agendamento.keystore"
+            echo "AGENDAMENTO_KEYSTORE_SENHA=$KEYSTORE_SENHA" >> "$GITHUB_ENV"
+            echo "ASSINATURA=permanente" >> "$GITHUB_ENV"
+          else
+            SENHA=$(openssl rand -base64 24)
+            echo "::add-mask::$SENHA"
+            keytool -genkeypair -keystore "$RUNNER_TEMP/agendamento.keystore" -alias agendamento -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$SENHA" -keypass "$SENHA" -dname "CN=Agendamento, O=Agendamento Local, C=BR"
+            echo "AGENDAMENTO_KEYSTORE_SENHA=$SENHA" >> "$GITHUB_ENV"
+            echo "ASSINATURA=temporaria" >> "$GITHUB_ENV"
+          fi
+          echo "AGENDAMENTO_KEYSTORE=$RUNNER_TEMP/agendamento.keystore" >> "$GITHUB_ENV"
+
+      - name: Gerar APK assinado
+        run: |
+          VERSAO="${GITHUB_REF_NAME#v}"
+          IFS='.-' read -r MAJ MIN PAT _ <<< "$VERSAO"
+          dotnet publish src/Agendamento.Mobile -f net10.0-android -c Release -o publicacao \
+            -p:ApplicationDisplayVersion="$VERSAO" -p:ApplicationVersion=$((MAJ * 10000 + MIN * 100 + PAT)) \
+            -p:AndroidKeyStore=true -p:AndroidSigningKeyStore="$AGENDAMENTO_KEYSTORE" -p:AndroidSigningKeyAlias=agendamento \
+            -p:AndroidSigningKeyPass=env:AGENDAMENTO_KEYSTORE_SENHA -p:AndroidSigningStorePass=env:AGENDAMENTO_KEYSTORE_SENHA
+          cp publicacao/*-Signed.apk Agendamento.apk
+          echo "$ASSINATURA" > assinatura.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: |
+            Agendamento.apk
+            assinatura.txt
+
+  pacote-windows:
+    runs-on: windows-latest
+    needs: apk
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+          path: apk
+
+      - name: Gerar e compactar a pasta final
+        run: |
+          $versao = "${{ github.ref_name }}".TrimStart("v")
+          ./build/build-release.ps1 -Versao $versao -Apk apk/Agendamento.apk
+          Compress-Archive -Path dist/Agendamento -DestinationPath "Agendamento-v$versao-windows.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pacote
+          path: Agendamento-v*-windows.zip
+
+  publicar:
+    runs-on: ubuntu-latest
+    needs: [apk, pacote-windows]
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: arquivos
+          merge-multiple: true
+
+      - name: Notas da versão
+        run: |
+          {
+            echo "## Agendamento ${GITHUB_REF_NAME}"
+            echo
+            echo "**Windows:** baixe \`Agendamento-${GITHUB_REF_NAME}-windows.zip\`, extraia e execute \`Instalador.exe\` (pede permissão de administrador uma vez)."
+            echo "Depois abra \`http://localhost:3030\` no navegador. Primeiro acesso: usuário \`admin\`, senha \`admin\` (a troca é obrigatória)."
+            echo
+            echo "**Android 8.0 ou superior:** instale \`Agendamento.apk\` (permita instalar de fonte desconhecida) e pareie pelo QR Code em *Dispositivos* no portal."
+            if [ "$(cat arquivos/assinatura.txt)" = "temporaria" ]; then
+              echo
+              echo "> Este APK foi assinado com uma chave gerada só para esta versão. Para atualizações por cima, configure os secrets ANDROID_KEYSTORE_BASE64 e ANDROID_KEYSTORE_SENHA."
+            fi
+          } > notas.md
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: Agendamento ${{ github.ref_name }}
+          body_path: notas.md
+          files: |
+            arquivos/Agendamento.apk
+            arquivos/Agendamento-v*-windows.zip
