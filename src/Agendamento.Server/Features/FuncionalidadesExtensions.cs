@@ -39,6 +39,7 @@ public static class FuncionalidadesExtensions
         .AddScoped<NegocioService>()
         .AddScoped<BackupService>()
         .AddSingleton<CodigosPareamento>()
+        .AddSingleton<EnderecosServidor>()
         .AddScoped<PareamentoService>()
         .AddScoped<DispositivoService>()
         .AddScoped<AplicadorSync>()
