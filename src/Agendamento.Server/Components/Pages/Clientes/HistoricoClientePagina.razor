@@ -1,0 +1,133 @@
+@page "/clientes/{Id:guid}"
+@attribute [Authorize]
+@using AgendamentoLocal.Server.Features.Clientes
+@using AgendamentoLocal.Server.Features.Comum
+@using AgendamentoLocal.Shared.Contratos.Clientes
+
+<PageTitle>@(_historico?.Cliente.Nome ?? "Cliente")</PageTitle>
+
+@if (_historico is null)
+{
+    <p class="suave">Carregando...</p>
+    return;
+}
+
+<div class="cabecalho">
+    <div>
+        <a href="/clientes" class="suave">← Clientes</a>
+        <h1>@_historico.Cliente.Nome</h1>
+        <div class="suave">
+            @Telefone.Formatar(_historico.Cliente.Telefone)
+            @if (_historico.Cliente.Email is { } email) { <span> · @email</span> }
+            @if (_historico.Cliente.Nascimento is { } nascimento) { <span> · nascido em @nascimento.ToString("dd/MM/yyyy")</span> }
+        </div>
+    </div>
+    <button class="botao" @onclick="() => _editando = true">Editar cadastro</button>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(_historico.Cliente.Observacoes))
+{
+    <Alerta Tipo="aviso" Mensagem="@_historico.Cliente.Observacoes" />
+}
+
+<IndicadoresClienteCartoes Indicadores="_historico.Indicadores" Fuso="_fuso" />
+
+<div class="duas-colunas">
+    <div class="cartao">
+        <h2>Atendimentos</h2>
+        <ul class="linha-tempo">
+            @foreach (var v in _historico.Visitas)
+            {
+                <li>
+                    <div class="quando">@HoraLocal.Formatar(v.Inicio, _fuso) · <StatusBadge Status="v.Status" /></div>
+                    <div><strong>@v.Servicos</strong> com @v.Profissional</div>
+                    <div class="suave">@FormatoBrasil.Moeda(v.Valor)@(v.FormasPagamento is { } f ? $" · {f}" : "")</div>
+                </li>
+            }
+        </ul>
+        @if (_historico.Visitas.Count == 0)
+        {
+            <div class="vazio">Ainda não tem atendimentos.</div>
+        }
+    </div>
+
+    <div>
+        <div class="cartao">
+            <h2>Observações</h2>
+            <div class="barra" style="margin-bottom:1rem">
+                <input placeholder="Ex.: prefere máquina 2" @bind="_novaObservacao" />
+                <button class="botao primario" @onclick="AdicionarObservacaoAsync">Adicionar</button>
+            </div>
+            <Alerta Mensagem="@_erro" />
+            <ul class="linha-tempo">
+                @foreach (var o in _historico.Observacoes)
+                {
+                    <li><div class="quando">@HoraLocal.Formatar(o.Data, _fuso) · @(o.Autor ?? "—")</div>@o.Texto</li>
+                }
+            </ul>
+        </div>
+
+        <div class="cartao secao">
+            <h2>Alterações do cadastro</h2>
+            <table class="tabela">
+                <thead><tr><th>Quando</th><th>Quem</th><th>Campo</th><th>De → Para</th></tr></thead>
+                <tbody>
+                    @foreach (var a in _historico.Alteracoes)
+                    {
+                        <tr>
+                            <td>@HoraLocal.Formatar(a.DataHora, _fuso)</td>
+                            <td>@(a.Usuario ?? "Sistema")</td>
+                            <td>@a.Campo</td>
+                            <td><span class="suave">@(a.Antes ?? "vazio")</span> → @(a.Depois ?? "vazio")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            @if (_historico.Alteracoes.Count == 0)
+            {
+                <div class="vazio">Nenhuma alteração desde o cadastro.</div>
+            }
+        </div>
+    </div>
+</div>
+
+@if (_editando)
+{
+    <ClienteFormulario Cliente="_historico.Cliente" AoFechar="() => _editando = false" AoSalvar="AoEditarAsync" />
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    HistoricoCliente? _historico;
+    TimeZoneInfo _fuso = TimeZoneInfo.Utc;
+    bool _editando;
+    string? _novaObservacao;
+    string? _erro;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _fuso = await Ops.Executar((FusoHorarioNegocio f) => f.ObterAsync());
+        await CarregarAsync();
+    }
+
+    async Task CarregarAsync() => _historico = await Ops.Executar((HistoricoClienteService s) => s.ObterAsync(Id));
+
+    async Task AoEditarAsync()
+    {
+        _editando = false;
+        await CarregarAsync();
+    }
+
+    async Task AdicionarObservacaoAsync()
+    {
+        var dados = new NovaObservacao(_novaObservacao ?? "");
+
+        if ((_erro = Validacao.PrimeiroErro(dados)) is not null)
+            return;
+
+        _erro = (await Ops.Executar((ClienteService s) => s.AdicionarObservacaoAsync(Id, dados))).Erro?.Mensagem;
+        _novaObservacao = null;
+        await CarregarAsync();
+    }
+}

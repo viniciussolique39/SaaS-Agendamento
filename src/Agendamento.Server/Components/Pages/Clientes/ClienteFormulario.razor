@@ -1,0 +1,57 @@
+@using AgendamentoLocal.Server.Features.Clientes
+@using AgendamentoLocal.Shared.Contratos.Clientes
+
+<Modal Titulo="@(Cliente is null ? "Novo cliente" : "Editar cliente")" AoFechar="AoFechar">
+    <ChildContent>
+        <Alerta Mensagem="@_erro" />
+        <div class="campo"><label>Nome</label><input @bind="_form.Nome" autofocus /></div>
+        <div class="linha">
+            <div class="campo"><label>Telefone / WhatsApp</label><input @bind="_form.Telefone" placeholder="(67) 99999-9999" /></div>
+            <div class="campo"><label>Nascimento</label><input type="date" @bind="_form.Nascimento" /></div>
+        </div>
+        <div class="campo"><label>E-mail</label><input type="email" @bind="_form.Email" /></div>
+        <div class="campo"><label>Observações (alergias, preferências...)</label><textarea rows="3" @bind="_form.Observacoes"></textarea></div>
+    </ChildContent>
+    <Rodape>
+        <button class="botao" @onclick="AoFechar">Cancelar</button>
+        <button class="botao primario" @onclick="SalvarAsync">Salvar</button>
+    </Rodape>
+</Modal>
+
+@code {
+    [Parameter] public ClienteDto? Cliente { get; set; }
+    [Parameter] public string? NomeInicial { get; set; }
+    [Parameter] public EventCallback<ClienteDto> AoSalvar { get; set; }
+    [Parameter] public EventCallback AoFechar { get; set; }
+
+    ClienteForm _form = new();
+    string? _erro;
+
+    protected override void OnInitialized() =>
+        _form = Cliente is null
+            ? new() { Nome = NomeInicial ?? "" }
+            : new() { Nome = Cliente.Nome, Telefone = Telefone.Formatar(Cliente.Telefone), Email = Cliente.Email, Nascimento = Cliente.Nascimento, Observacoes = Cliente.Observacoes };
+
+    async Task SalvarAsync()
+    {
+        var dados = new SalvarCliente(_form.Nome, _form.Telefone, _form.Email, _form.Nascimento, _form.Observacoes);
+
+        if ((_erro = Validacao.PrimeiroErro(dados)) is not null)
+            return;
+
+        var resultado = await Ops.Executar((ClienteService s) => Cliente is null ? s.CriarAsync(dados) : s.AtualizarAsync(Cliente.Id, dados));
+        _erro = resultado.Erro?.Mensagem;
+
+        if (resultado.Sucesso)
+            await AoSalvar.InvokeAsync(resultado.Valor);
+    }
+
+    sealed class ClienteForm
+    {
+        public string Nome { get; set; } = "";
+        public string? Telefone { get; set; }
+        public string? Email { get; set; }
+        public DateOnly? Nascimento { get; set; }
+        public string? Observacoes { get; set; }
+    }
+}
