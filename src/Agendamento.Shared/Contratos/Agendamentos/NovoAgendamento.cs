@@ -7,6 +7,6 @@ public sealed record NovoAgendamento(
     Guid ClienteId,
     Guid ProfissionalId,
     DateTime Inicio,
-    [MinLength(1, ErrorMessage = "Escolha pelo menos um serviço.")] List<Guid> ServicoIds,
+    [property: MinLength(1, ErrorMessage = "Escolha pelo menos um serviço.")] List<Guid> ServicoIds,
     bool Encaixe = false,
     Guid? Id = null);
