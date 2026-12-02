@@ -27,6 +27,11 @@ public static class NomesDemonstracao
         ("Rafael Lima", "#2563EB", 45), ("Camila Souza", "#DB2777", 45), ("Marcos Vieira", "#059669", 40), ("Juliana Prado", "#D97706", 40)
     ];
 
+    public static readonly (string Nome, decimal Preco)[] Produtos =
+    [
+        ("Pomada modeladora", 45m), ("Shampoo para barba", 38m), ("Óleo para barba", 42m), ("Cera matte", 40m), ("Pente de madeira", 25m)
+    ];
+
     public static readonly (string Nome, decimal Preco, int Duracao, string Descricao)[] Servicos =
     [
         ("Corte masculino", 45m, 30, "Corte na tesoura ou máquina, com lavagem."),

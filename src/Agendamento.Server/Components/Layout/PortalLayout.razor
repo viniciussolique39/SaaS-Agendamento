@@ -6,16 +6,21 @@
 
         <NavLink href="/" Match="NavLinkMatch.All">Agenda</NavLink>
         <NavLink href="/clientes">Clientes</NavLink>
+        <NavLink href="/comandas">Comandas</NavLink>
+        <NavLink href="/lista-espera">Lista de espera</NavLink>
 
         <AuthorizeView Policy="@Politicas.Gestao">
             <NavLink href="/servicos">Serviços</NavLink>
             <NavLink href="/profissionais">Profissionais</NavLink>
+            <NavLink href="/produtos">Produtos</NavLink>
             <NavLink href="/bloqueios">Bloqueios</NavLink>
+            <NavLink href="/relatorios">Relatórios</NavLink>
         </AuthorizeView>
 
         <AuthorizeView Policy="@Politicas.Administrador">
             <NavLink href="/usuarios">Usuários</NavLink>
             <NavLink href="/dispositivos">Dispositivos</NavLink>
+            <NavLink href="/auditoria">Auditoria</NavLink>
             <NavLink href="/configuracoes">Configurações</NavLink>
         </AuthorizeView>
 

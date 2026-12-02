@@ -11,7 +11,7 @@ using CommunityToolkit.Mvvm.Input;
 namespace AgendamentoLocal.Mobile.ViewModels.Agenda;
 
 public sealed partial class NovoAgendamentoViewModel(
-    CatalogoLocal catalogo, ClientesLocais clientes, AgendamentosLocais agendamentos, INavegacao navegacao, IDialogos dialogos) : ObservableObject
+    CatalogoLocal catalogo, ClientesLocais clientes, AgendamentosLocais agendamentos, RecorrenciaLocal recorrencias, INavegacao navegacao, IDialogos dialogos) : ObservableObject
 {
     TimeZoneInfo _fuso = TimeZoneInfo.Utc;
     List<ProfissionalDto> _profissionais = [];
@@ -24,6 +24,11 @@ public sealed partial class NovoAgendamentoViewModel(
     [ObservableProperty] public partial bool Encaixe { get; set; }
     [ObservableProperty] public partial TimeSpan HoraEncaixe { get; set; } = new(9, 0, 0);
     [ObservableProperty] public partial string Total { get; set; } = "";
+    [ObservableProperty] public partial bool Repetir { get; set; }
+    [ObservableProperty] public partial string Frequencia { get; set; } = "Toda semana";
+    [ObservableProperty] public partial int Vezes { get; set; } = 8;
+
+    public List<string> Frequencias { get; } = ["Toda semana", "A cada 15 dias", "Todo mês"];
 
     public ObservableCollection<ClienteDto> ClientesEncontrados { get; } = [];
     public ObservableCollection<OpcaoProfissional> Profissionais { get; } = [];
@@ -78,12 +83,38 @@ public sealed partial class NovoAgendamentoViewModel(
         var inicio = Encaixe
             ? TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(Data.Date + HoraEncaixe, DateTimeKind.Unspecified), _fuso)
             : Horario!.InicioUtc;
+
+        if (Repetir)
+        {
+            await CriarRecorrenciaAsync(inicio);
+            return;
+        }
+
         var resultado = await agendamentos.CriarAsync(new NovoAgendamento(Cliente!.Id, Profissional!.Id!.Value, inicio, [.. Escolhidos.Select(s => s.Servico.Id)], Encaixe));
 
         if (resultado.Sucesso)
             await navegacao.VoltarAsync();
         else
             await dialogos.AvisarAsync(resultado.Erro.Mensagem);
+    }
+
+    // Cliente fixo: mesma regra de datas do servidor; as ocupadas ficam de fora e são avisadas.
+    async Task CriarRecorrenciaAsync(DateTime inicioUtc)
+    {
+        var local = TimeZoneInfo.ConvertTimeFromUtc(inicioUtc, _fuso);
+        var frequencia = Frequencias.IndexOf(Frequencia) switch { 1 => FrequenciaRecorrencia.Quinzenal, 2 => FrequenciaRecorrencia.Mensal, _ => FrequenciaRecorrencia.Semanal };
+        var resultado = await recorrencias.CriarAsync(new Shared.Contratos.Recorrencias.NovaRecorrencia(
+            Cliente!.Id, Escolhidos.First().Servico.Id, Profissional!.Id!.Value, frequencia, DateOnly.FromDateTime(local), TimeOnly.FromDateTime(local), null, Vezes));
+
+        if (!resultado.Sucesso)
+        {
+            await dialogos.AvisarAsync(resultado.Erro.Mensagem);
+            return;
+        }
+
+        var ocupadas = resultado.Valor.Ocorrencias.Where(o => !o.Livre).Select(o => o.Data.ToString("dd/MM")).ToList();
+        await dialogos.AvisarAsync($"{resultado.Valor.Agendadas} agendamento(s) criados.{(ocupadas.Count > 0 ? $" Ocupadas: {string.Join(", ", ocupadas)}." : "")}");
+        await navegacao.VoltarAsync();
     }
 
     string? Pendencia() => (Cliente, Profissional, Escolhidos.Any(), Encaixe, Horario) switch

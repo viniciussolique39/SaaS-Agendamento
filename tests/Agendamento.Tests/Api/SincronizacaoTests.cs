@@ -145,6 +145,21 @@ public sealed class SincronizacaoTests(ApiDeTeste api) : IClassFixture<ApiDeTest
     }
 
     [Fact]
+    public async Task ComandaFechadaOffline_RecebeNumeroDeReciboDoServidor()
+    {
+        var cenario = await Cenario.CriarAsync(await api.AdminAsync());
+        var celular = await DispositivoDeTeste.ParearAsync(api, cenario.Api);
+        var comanda = new Comanda { ClienteId = cenario.Cliente.Id, ProfissionalId = cenario.Profissional.Id, Status = StatusComanda.Fechada, Total = 50, CreatedAt = _ontem };
+        var item = new ComandaItem { ComandaId = comanda.Id, Tipo = TipoItemComanda.Servico, ItemId = cenario.Servico.Id, Descricao = "Corte", PrecoUnitario = 50, CreatedAt = _ontem };
+        var pagamento = new Pagamento { ComandaId = comanda.Id, Valor = 50, Forma = FormaPagamento.Pix, Data = _ontem, CreatedAt = _ontem };
+
+        await celular.EnviarAsync(Guid.NewGuid(), comanda, item, pagamento);
+        var noServidor = await cenario.Api.ObterAsync<Shared.Contratos.Comandas.ComandaDto>($"/api/comandas/{comanda.Id}");
+
+        Assert.NotNull(noServidor.ReciboNumero);
+    }
+
+    [Fact]
     public async Task Profissional_NaoAlteraCadastroDeServicoPeloApp()
     {
         var cenario = await Cenario.CriarAsync(await api.AdminAsync());

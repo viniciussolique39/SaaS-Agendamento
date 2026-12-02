@@ -20,7 +20,7 @@ public sealed class AgendamentoConsulta(AgendamentoDbContext db)
         return [.. linhas.Select(l => new AgendamentoDto(
             l.a.Id, l.a.ClienteId, l.Cliente, l.a.ProfissionalId, l.Profissional, l.Cor,
             l.a.Inicio, l.a.Fim, l.a.Status, l.a.ValorTotal, l.a.MotivoCancelamento, l.a.EmConflito, l.a.Encaixe,
-            [.. servicos[l.a.Id]]))];
+            [.. servicos[l.a.Id]], l.a.RecorrenciaId))];
     }
 
     public async Task<AgendamentoDto?> ObterAsync(Guid id) =>

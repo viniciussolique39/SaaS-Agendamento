@@ -7,6 +7,7 @@
     <TabBar>
         <ShellContent Title="Agenda" Route="agenda" ContentTemplate="{DataTemplate views:AgendaPage}" />
         <ShellContent Title="Clientes" Route="clientes" ContentTemplate="{DataTemplate views:ClientesPage}" />
+        <ShellContent Title="Espera" Route="espera" ContentTemplate="{DataTemplate views:ListaEsperaPage}" />
         <ShellContent Title="Sincronização" Route="sincronizacao" ContentTemplate="{DataTemplate views:SincronizacaoPage}" />
     </TabBar>
 </Shell>

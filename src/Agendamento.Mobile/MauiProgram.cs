@@ -4,7 +4,9 @@ using AgendamentoLocal.Mobile.Servicos;
 using AgendamentoLocal.Mobile.Sincronizacao;
 using AgendamentoLocal.Mobile.ViewModels.Agenda;
 using AgendamentoLocal.Mobile.ViewModels.Clientes;
+using AgendamentoLocal.Mobile.ViewModels.Comandas;
 using AgendamentoLocal.Mobile.ViewModels.Infra;
+using AgendamentoLocal.Mobile.ViewModels.ListaEspera;
 using AgendamentoLocal.Mobile.ViewModels.Sincronizacao;
 using AgendamentoLocal.Mobile.Views;
 using ZXing.Net.Maui.Controls;
@@ -37,6 +39,11 @@ public static class MauiProgram
         services.AddSingleton<PagamentosLocais>();
         services.AddSingleton<ClientesLocais>();
         services.AddSingleton<HistoricoClienteLocal>();
+        services.AddSingleton<ComandasLocais>();
+        services.AddSingleton<CatalogoProdutos>();
+        services.AddSingleton<ListaEsperaLocal>();
+        services.AddSingleton<RecorrenciaLocal>();
+        services.AddSingleton<ICompartilhamento, CompartilhamentoAndroid>();
         services.AddSingleton<INavegacao, NavegacaoShell>();
         services.AddSingleton<IDialogos, DialogosShell>();
     }
@@ -63,5 +70,7 @@ public static class MauiProgram
         services.AddTransient<ClientesViewModel>().AddTransient<ClientesPage>();
         services.AddTransient<ClienteFormularioViewModel>().AddTransient<ClienteFormularioPage>();
         services.AddTransient<HistoricoClienteViewModel>().AddTransient<HistoricoClientePage>();
+        services.AddTransient<ComandaViewModel>().AddTransient<ComandaPage>();
+        services.AddTransient<ListaEsperaViewModel>().AddTransient<ListaEsperaPage>();
     }
 }

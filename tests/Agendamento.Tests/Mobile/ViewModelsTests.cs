@@ -29,7 +29,7 @@ public sealed class ViewModelsTests : IDisposable
     [Fact]
     public async Task NovoAgendamento_SemCliente_AvisaEmVezDeSalvar()
     {
-        var vm = new NovoAgendamentoViewModel(_app.Catalogo, new ClientesLocais(_app.Fabrica, _app.Sessao, _app.Relogio), _app.Agendamentos, _navegacao, _dialogos);
+        var vm = new NovoAgendamentoViewModel(_app.Catalogo, new ClientesLocais(_app.Fabrica, _app.Sessao, _app.Relogio), _app.Agendamentos, new RecorrenciaLocal(_app.Fabrica, _app.Catalogo, _app.Agendamentos), _navegacao, _dialogos);
         await vm.IniciarCommand.ExecuteAsync(null);
 
         await vm.SalvarCommand.ExecuteAsync(null);

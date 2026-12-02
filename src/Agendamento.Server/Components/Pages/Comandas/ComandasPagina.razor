@@ -1,0 +1,116 @@
+@page "/comandas"
+@attribute [Authorize]
+@using AgendamentoLocal.Server.Features.Comandas
+@using AgendamentoLocal.Server.Features.Comum
+@using AgendamentoLocal.Server.Features.Profissionais
+@using AgendamentoLocal.Server.Components.Pages.Agenda
+@using AgendamentoLocal.Shared.Contratos.Clientes
+@using AgendamentoLocal.Shared.Contratos.Comandas
+@using AgendamentoLocal.Shared.Contratos.Profissionais
+
+<PageTitle>Comandas</PageTitle>
+
+<div class="cabecalho">
+    <h1>Comandas</h1>
+    <div class="barra">
+        <div class="grupo-botoes">
+            <button class="botao @(_status == StatusComanda.Aberta ? "ativo" : "")" @onclick="() => FiltrarAsync(StatusComanda.Aberta)">Abertas</button>
+            <button class="botao @(_status == StatusComanda.Fechada ? "ativo" : "")" @onclick="() => FiltrarAsync(StatusComanda.Fechada)">Fechadas</button>
+        </div>
+        <button class="botao primario" @onclick="() => _nova = true">Nova comanda (balcão)</button>
+    </div>
+</div>
+
+<div class="cartao">
+    <table class="tabela">
+        <thead><tr><th>Aberta em</th><th>Cliente</th><th>Profissional</th><th>Itens</th><th>Total</th><th>Recibo</th></tr></thead>
+        <tbody>
+            @foreach (var c in _comandas)
+            {
+                <tr class="clicavel" @onclick="() => _aberta = c.Id">
+                    <td>@HoraLocal.Formatar(c.CriadaEm, _fuso)</td>
+                    <td><strong>@c.ClienteNome</strong></td>
+                    <td>@c.ProfissionalNome</td>
+                    <td class="suave">@string.Join(", ", c.Itens.Select(i => i.Descricao))</td>
+                    <td>@FormatoBrasil.Moeda(c.Total)</td>
+                    <td>@(c.ReciboNumero is { } n ? n.ToString("000000") : "—")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    @if (_comandas.Count == 0)
+    {
+        <div class="vazio">Nenhuma comanda @(_status == StatusComanda.Aberta ? "aberta" : "fechada") nos últimos 30 dias.</div>
+    }
+</div>
+
+@if (_nova)
+{
+    <Modal Titulo="Nova comanda (venda de balcão)" AoFechar="() => _nova = false">
+        <ChildContent>
+            <Alerta Mensagem="@_erro" />
+            <div class="campo"><label>Cliente</label><SeletorCliente @bind-Selecionado="_cliente" /></div>
+            <div class="campo">
+                <label>Profissional</label>
+                <select @bind="_profissionalId">
+                    @foreach (var p in _profissionais) { <option value="@p.Id">@p.Nome</option> }
+                </select>
+            </div>
+        </ChildContent>
+        <Rodape><button class="botao primario" @onclick="AbrirAsync">Abrir comanda</button></Rodape>
+    </Modal>
+}
+
+@if (_aberta is { } id)
+{
+    <ComandaDetalhe ComandaId="id" AoFechar="FecharDetalheAsync" />
+}
+
+@code {
+    List<ComandaDto> _comandas = [];
+    List<ProfissionalDto> _profissionais = [];
+    TimeZoneInfo _fuso = TimeZoneInfo.Utc;
+    StatusComanda _status = StatusComanda.Aberta;
+    ClienteDto? _cliente;
+    Guid _profissionalId;
+    Guid? _aberta;
+    bool _nova;
+    string? _erro;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _fuso = await Ops.Executar((FusoHorarioNegocio f) => f.ObterAsync());
+        _profissionais = await Ops.Executar((ProfissionalService s) => s.ListarAsync());
+        _profissionalId = _profissionais.FirstOrDefault()?.Id ?? Guid.Empty;
+        await CarregarAsync();
+    }
+
+    async Task CarregarAsync() => _comandas = await Ops.Executar((ComandaService s) => s.ListarAsync(_status, DateTime.UtcNow.AddDays(-30), null));
+
+    Task FiltrarAsync(StatusComanda status)
+    {
+        _status = status;
+        return CarregarAsync();
+    }
+
+    async Task AbrirAsync()
+    {
+        if (_cliente is null)
+        {
+            _erro = "Escolha o cliente.";
+            return;
+        }
+
+        var resultado = await Ops.Executar((ComandaService s) => s.AbrirAsync(new NovaComanda(_cliente.Id, _profissionalId)));
+        _erro = resultado.Erro?.Mensagem;
+
+        if (resultado.Sucesso)
+            (_nova, _aberta) = (false, resultado.Valor.Id);
+    }
+
+    async Task FecharDetalheAsync()
+    {
+        _aberta = null;
+        await CarregarAsync();
+    }
+}

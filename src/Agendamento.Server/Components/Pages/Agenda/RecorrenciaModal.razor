@@ -1,0 +1,102 @@
+@using AgendamentoLocal.Server.Features.Recorrencias
+@using AgendamentoLocal.Shared.Contratos.Clientes
+@using AgendamentoLocal.Shared.Contratos.Profissionais
+@using AgendamentoLocal.Shared.Contratos.Recorrencias
+@using AgendamentoLocal.Shared.Contratos.Servicos
+
+<Modal Titulo="Agendamento recorrente (cliente fixo)" Largo="true" AoFechar="AoFechar">
+    <ChildContent>
+        <Alerta Mensagem="@_erro" />
+        <div class="campo"><label>Cliente</label><SeletorCliente @bind-Selecionado="_cliente" /></div>
+        <div class="linha">
+            <div class="campo">
+                <label>Profissional</label>
+                <select @bind="_profissionalId">@foreach (var p in Profissionais) { <option value="@p.Id">@p.Nome</option> }</select>
+            </div>
+            <div class="campo">
+                <label>Serviço</label>
+                <select @bind="_servicoId">@foreach (var s in Servicos.Where(s => Profissionais.FirstOrDefault(p => p.Id == _profissionalId)?.ServicoIds.Contains(s.Id) == true)) { <option value="@s.Id">@s.Nome</option> }</select>
+            </div>
+        </div>
+        <div class="linha">
+            <div class="campo">
+                <label>Repetir</label>
+                <select @bind="_frequencia">
+                    <option value="@FrequenciaRecorrencia.Semanal">Toda semana</option>
+                    <option value="@FrequenciaRecorrencia.Quinzenal">A cada 15 dias</option>
+                    <option value="@FrequenciaRecorrencia.Mensal">Todo mês</option>
+                </select>
+            </div>
+            <div class="campo"><label>Primeira data</label><input type="date" @bind="_inicio" /></div>
+            <div class="campo"><label>Horário</label><input type="time" @bind="_hora" /></div>
+            <div class="campo"><label>Quantas vezes</label><input type="number" min="1" max="104" @bind="_ocorrencias" /></div>
+        </div>
+        <button class="botao" @onclick="VerificarAsync">Verificar datas</button>
+
+        @if (_resultado is { } r)
+        {
+            <table class="tabela secao">
+                @foreach (var o in r.Ocorrencias)
+                {
+                    <tr>
+                        <td>@o.Data.ToString("ddd dd/MM/yyyy", FormatoBrasil.Cultura)</td>
+                        <td>@(o.AgendamentoId is not null ? "Agendado" : o.Livre ? "Livre" : "Ocupado")</td>
+                        <td class="suave">@o.Motivo</td>
+                    </tr>
+                }
+            </table>
+            @if (r.RecorrenciaId is not null)
+            {
+                <Alerta Tipo="ok" Mensagem="@($"{r.Agendadas} agendamento(s) criados. {r.Ocupadas} data(s) ocupada(s) ficaram de fora.")" />
+            }
+        }
+    </ChildContent>
+    <Rodape>
+        <button class="botao" @onclick="AoFechar">Fechar</button>
+        <button class="botao primario" disabled="@(_resultado?.RecorrenciaId is not null)" @onclick="CriarAsync">Agendar as datas livres</button>
+    </Rodape>
+</Modal>
+
+@code {
+    [Parameter, EditorRequired] public List<ProfissionalDto> Profissionais { get; set; } = [];
+    [Parameter, EditorRequired] public List<ServicoDto> Servicos { get; set; } = [];
+    [Parameter, EditorRequired] public DateOnly Hoje { get; set; }
+    [Parameter] public EventCallback AoFechar { get; set; }
+
+    ClienteDto? _cliente;
+    Guid _profissionalId;
+    Guid _servicoId;
+    FrequenciaRecorrencia _frequencia = FrequenciaRecorrencia.Semanal;
+    DateOnly _inicio;
+    TimeOnly _hora = new(9, 0);
+    int _ocorrencias = 8;
+    ResultadoRecorrencia? _resultado;
+    string? _erro;
+
+    protected override void OnInitialized()
+    {
+        _inicio = Hoje.AddDays(1);
+        _profissionalId = Profissionais.FirstOrDefault()?.Id ?? Guid.Empty;
+        _servicoId = Servicos.FirstOrDefault(s => Profissionais.FirstOrDefault()?.ServicoIds.Contains(s.Id) == true)?.Id ?? Guid.Empty;
+    }
+
+    Task VerificarAsync() => Executar(s => s.VerificarAsync(Pedido()!));
+
+    Task CriarAsync() => Executar(s => s.CriarAsync(Pedido()!));
+
+    async Task Executar(Func<RecorrenciaService, Task<Resultado<ResultadoRecorrencia>>> acao)
+    {
+        if (Pedido() is null)
+        {
+            _erro = "Escolha o cliente.";
+            return;
+        }
+
+        var resultado = await Ops.Executar(acao);
+        _erro = resultado.Erro?.Mensagem;
+        _resultado = resultado.Valor ?? _resultado;
+    }
+
+    NovaRecorrencia? Pedido() =>
+        _cliente is null ? null : new NovaRecorrencia(_cliente.Id, _servicoId, _profissionalId, _frequencia, _inicio, _hora, null, _ocorrencias);
+}

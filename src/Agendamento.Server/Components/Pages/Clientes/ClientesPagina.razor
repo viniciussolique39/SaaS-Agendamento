@@ -10,6 +10,7 @@
     <h1>Clientes</h1>
     <div class="barra">
         <input class="busca" placeholder="Buscar por nome ou telefone" @bind="_busca" @bind:event="oninput" @bind:after="CarregarAsync" />
+        <AuthorizeView Policy="@Politicas.Gestao"><a class="botao" href="/clientes/importar">Importar planilha</a></AuthorizeView>
         <button class="botao primario" @onclick="() => _novo = true">Novo cliente</button>
     </div>
 </div>

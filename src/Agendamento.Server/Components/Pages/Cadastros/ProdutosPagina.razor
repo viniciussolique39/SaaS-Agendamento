@@ -1,0 +1,96 @@
+@page "/produtos"
+@attribute [Authorize(Policy = Politicas.Gestao)]
+@using AgendamentoLocal.Server.Features.Comum
+@using AgendamentoLocal.Server.Features.Produtos
+@using AgendamentoLocal.Shared.Contratos.Produtos
+@using AgendamentoLocal.Shared.Entidades
+
+<PageTitle>Produtos</PageTitle>
+
+<div class="cabecalho">
+    <h1>Produtos</h1>
+    <button class="botao primario" @onclick="() => Editar(null)">Novo produto</button>
+</div>
+
+<Alerta Mensagem="@_erro" />
+
+<div class="cartao">
+    <table class="tabela">
+        <thead><tr><th>Nome</th><th>Preço</th><th>Situação</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var p in _produtos)
+            {
+                <tr class="clicavel" @onclick="() => Editar(p)">
+                    <td><strong>@p.Nome</strong></td>
+                    <td>@FormatoBrasil.Moeda(p.Preco)</td>
+                    <td>@(p.Ativo ? "Ativo" : "Inativo")</td>
+                    <td class="acoes" @onclick:stopPropagation="true"><BotaoExcluir AoConfirmar="() => ExcluirAsync(p.Id)" /></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    @if (_produtos.Count == 0)
+    {
+        <div class="vazio">Nenhum produto cadastrado. Produtos entram na comanda junto com os serviços.</div>
+    }
+</div>
+
+@if (_form is not null)
+{
+    <Modal Titulo="@(_form.Id is null ? "Novo produto" : "Editar produto")" AoFechar="() => _form = null">
+        <ChildContent>
+            <Alerta Mensagem="@_erroForm" />
+            <div class="campo"><label>Nome</label><input @bind="_form.Nome" /></div>
+            <div class="campo"><label>Preço (R$)</label><input type="number" step="0.01" min="0" @bind="_form.Preco" /></div>
+            <label class="opcao"><input type="checkbox" @bind="_form.Ativo" /> Ativo</label>
+        </ChildContent>
+        <Rodape>
+            <button class="botao" @onclick="() => _form = null">Cancelar</button>
+            <button class="botao primario" @onclick="SalvarAsync">Salvar</button>
+        </Rodape>
+    </Modal>
+}
+
+@code {
+    List<ProdutoDto> _produtos = [];
+    ProdutoForm? _form;
+    string? _erro;
+    string? _erroForm;
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+
+    async Task CarregarAsync() => _produtos = await Ops.Executar((ProdutoService s) => s.ListarAsync(incluirInativos: true));
+
+    void Editar(ProdutoDto? p) => (_erroForm, _form) = (null, p is null ? new() : new() { Id = p.Id, Nome = p.Nome, Preco = p.Preco, Ativo = p.Ativo });
+
+    async Task SalvarAsync()
+    {
+        var dados = new SalvarProduto(_form!.Nome, _form.Preco, _form.Ativo);
+
+        if ((_erroForm = Validacao.PrimeiroErro(dados)) is not null)
+            return;
+
+        var resultado = await Ops.Executar((ProdutoService s) => s.SalvarAsync(_form.Id, dados));
+        _erroForm = resultado.Erro?.Mensagem;
+
+        if (resultado.Sucesso)
+        {
+            _form = null;
+            await CarregarAsync();
+        }
+    }
+
+    async Task ExcluirAsync(Guid id)
+    {
+        _erro = (await Ops.Executar((ExclusaoService s) => s.ExcluirAsync<Produto>(id))).Erro?.Mensagem;
+        await CarregarAsync();
+    }
+
+    sealed class ProdutoForm
+    {
+        public Guid? Id { get; init; }
+        public string Nome { get; set; } = "";
+        public decimal Preco { get; set; }
+        public bool Ativo { get; set; } = true;
+    }
+}

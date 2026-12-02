@@ -24,6 +24,10 @@
                 <p class="suave">Motivo do cancelamento: @motivo</p>
             }
             <p><a href="/clientes/@Agendamento.ClienteId">Ver histórico do cliente →</a></p>
+            @if (RegrasAgendamento.Ativo(Agendamento.Status))
+            {
+                <p><button class="botao pequeno" @onclick="AbrirComandaAsync">Abrir comanda (produtos, desconto, recibo)</button></p>
+            }
 
             <div class="barra">
                 @foreach (var status in RegrasAgendamento.ProximosStatus(Agendamento.Status).Where(s => s != StatusAgendamento.Cancelado))
@@ -46,6 +50,11 @@
     </div>
 </Modal>
 
+@if (_comandaId is { } comandaId)
+{
+    <AgendamentoLocal.Server.Components.Pages.Comandas.ComandaDetalhe ComandaId="comandaId" AoFechar="AoFecharComandaAsync" />
+}
+
 @code {
     [Parameter, EditorRequired] public AgendamentoDto Agendamento { get; set; } = default!;
     [Parameter, EditorRequired] public TimeZoneInfo Fuso { get; set; } = TimeZoneInfo.Utc;
@@ -54,7 +63,21 @@
     [Parameter] public EventCallback AoFechar { get; set; }
 
     List<EventoAgendamento> _trilha = [];
+    Guid? _comandaId;
     string? _erro;
+
+    async Task AbrirComandaAsync()
+    {
+        var resultado = await Ops.Executar((ComandaService s) => s.AbrirAsync(new Shared.Contratos.Comandas.NovaComanda(Agendamento.ClienteId, Agendamento.ProfissionalId, Agendamento.Id)));
+        _erro = resultado.Erro?.Mensagem;
+        _comandaId = resultado.Valor?.Id;
+    }
+
+    async Task AoFecharComandaAsync()
+    {
+        _comandaId = null;
+        await AoAlterar.InvokeAsync(await Ops.Executar((AgendamentoService s) => s.ObterAsync(Agendamento.Id)) is { Sucesso: true } r ? r.Valor : Agendamento);
+    }
 
     protected override async Task OnParametersSetAsync() =>
         _trilha = await Ops.Executar((TrilhaAgendamentoService s) => s.ObterAsync(Agendamento.Id));

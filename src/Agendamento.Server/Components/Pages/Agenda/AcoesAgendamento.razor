@@ -22,6 +22,12 @@
 
 <Alerta Mensagem="@_erro" />
 
+@if (_liberado is { } livre)
+{
+    <AgendamentoLocal.Server.Components.Pages.ListaEspera.SugestoesEspera ProfissionalId="Agendamento.ProfissionalId" Inicio="livre.Inicio" Fim="livre.Fim" Fuso="Fuso"
+                                                                         AoEncaixar="() => AoAlterar.InvokeAsync(Agendamento)" />
+}
+
 @switch (_acao)
 {
     case Acao.Cancelar:
@@ -86,6 +92,7 @@
     [Parameter] public EventCallback<AgendamentoDto?> AoAlterar { get; set; }
 
     Acao _acao;
+    (DateTime Inicio, DateTime Fim)? _liberado;
     string? _motivo;
     decimal _valor;
     FormaPagamento _forma = FormaPagamento.Pix;
@@ -112,14 +119,23 @@
         _livres = (await Ops.Executar((DisponibilidadeService s) => s.HorariosLivresAsync(_profissionalId, servicos, _data))).Valor ?? [];
     }
 
-    Task CancelarAsync() =>
-        ConcluirAsync(Ops.Executar((AgendamentoService s) => s.AlterarStatusAsync(Agendamento.Id, new AlterarStatus(StatusAgendamento.Cancelado, _motivo))));
+    // O horário cancelado fica livre: mostra na hora quem da lista de espera pode ser encaixado.
+    async Task CancelarAsync()
+    {
+        var horario = (Agendamento.Inicio, Agendamento.Fim);
+        await ConcluirAsync(Ops.Executar((AgendamentoService s) => s.AlterarStatusAsync(Agendamento.Id, new AlterarStatus(StatusAgendamento.Cancelado, _motivo))));
+        _liberado = _erro is null ? horario : null;
+    }
 
     Task PagarAsync() =>
         ConcluirAsync(Ops.Executar((ComandaService s) => s.RegistrarPagamentoDoAgendamentoAsync(Agendamento.Id, new RegistrarPagamento(_valor, _forma))));
 
-    Task RemarcarAsync(DateTime inicio) =>
-        ConcluirAsync(Ops.Executar((AgendamentoService s) => s.RemarcarAsync(Agendamento.Id, new Remarcar(inicio, _profissionalId))));
+    async Task RemarcarAsync(DateTime inicio)
+    {
+        var horario = (Agendamento.Inicio, Agendamento.Fim);
+        await ConcluirAsync(Ops.Executar((AgendamentoService s) => s.RemarcarAsync(Agendamento.Id, new Remarcar(inicio, _profissionalId))));
+        _liberado = _erro is null ? horario : null;
+    }
 
     async Task ConcluirAsync(Task<Resultado<AgendamentoDto>> operacao)
     {

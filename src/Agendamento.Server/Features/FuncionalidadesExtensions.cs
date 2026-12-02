@@ -1,5 +1,6 @@
 using AgendamentoLocal.Server.Auditoria;
 using AgendamentoLocal.Server.Features.Agendamentos;
+using AgendamentoLocal.Server.Features.AuditoriaConsulta;
 using AgendamentoLocal.Server.Features.Auth;
 using AgendamentoLocal.Server.Features.Backups;
 using AgendamentoLocal.Server.Features.Bloqueios;
@@ -8,8 +9,13 @@ using AgendamentoLocal.Server.Features.Comandas;
 using AgendamentoLocal.Server.Features.Comum;
 using AgendamentoLocal.Server.Features.Disponibilidade;
 using AgendamentoLocal.Server.Features.Horarios;
+using AgendamentoLocal.Server.Features.Importacao;
+using AgendamentoLocal.Server.Features.ListaEspera;
 using AgendamentoLocal.Server.Features.Negocios;
+using AgendamentoLocal.Server.Features.Produtos;
 using AgendamentoLocal.Server.Features.Profissionais;
+using AgendamentoLocal.Server.Features.Recorrencias;
+using AgendamentoLocal.Server.Features.Relatorios;
 using AgendamentoLocal.Server.Features.Servicos;
 using AgendamentoLocal.Server.Features.Sync;
 using AgendamentoLocal.Server.Features.Usuarios;
@@ -33,7 +39,17 @@ public static class FuncionalidadesExtensions
         .AddScoped<AgendamentoConsulta>()
         .AddScoped<AgendamentoService>()
         .AddScoped<TrilhaAgendamentoService>()
+        .AddScoped<ComandaConsulta>()
         .AddScoped<ComandaService>()
+        .AddScoped<ReciboService>()
+        .AddScoped<ProdutoService>()
+        .AddScoped<ListaEsperaService>()
+        .AddScoped<RecorrenciaService>()
+        .AddMemoryCache()
+        .AddScoped<ImportacaoClientesService>()
+        .AddScoped<RelatorioService>()
+        .AddScoped<AuditoriaService>()
+        .AddScoped<LixeiraService>()
         .AddScoped<DisponibilidadeService>()
         .AddScoped<UsuarioService>()
         .AddScoped<NegocioService>()
@@ -62,5 +78,12 @@ public static class FuncionalidadesExtensions
         app.MapBackups();
         app.MapPing();
         app.MapSincronizacao();
+        app.MapProdutos();
+        app.MapComandas();
+        app.MapListaEspera();
+        app.MapRecorrencias();
+        app.MapImportacao();
+        app.MapRelatorios();
+        app.MapAuditoria();
     }
 }

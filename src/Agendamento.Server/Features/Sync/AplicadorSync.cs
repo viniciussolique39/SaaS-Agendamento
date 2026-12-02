@@ -4,13 +4,14 @@ using System.Text.Json;
 using AgendamentoLocal.Server.Auditoria;
 using AgendamentoLocal.Server.Dados;
 using AgendamentoLocal.Server.Features.Auth;
+using AgendamentoLocal.Server.Features.Comandas;
 using AgendamentoLocal.Shared.Contratos.Sync;
 using AgendamentoLocal.Shared.Sincronizacao;
 
 namespace AgendamentoLocal.Server.Features.Sync;
 
 /// <summary>Aplica no banco do servidor uma alteração vinda do app: upsert pelo Id (reenvio não duplica) e mescla campo a campo.</summary>
-public sealed class AplicadorSync(AgendamentoDbContext db, UsuarioAtual usuario, ContextoAuditoria auditoria, TimeProvider relogio)
+public sealed class AplicadorSync(AgendamentoDbContext db, UsuarioAtual usuario, ContextoAuditoria auditoria, ReciboService recibos, TimeProvider relogio)
 {
     static readonly MethodInfo _aplicarGenerico = typeof(AplicadorSync).GetMethod(nameof(AplicarAsync), BindingFlags.NonPublic | BindingFlags.Instance)!;
     static readonly ConcurrentDictionary<Type, MethodInfo> _porTipo = new();
@@ -45,6 +46,10 @@ public sealed class AplicadorSync(AgendamentoDbContext db, UsuarioAtual usuario,
 
         if (!await SalvarAsync())
             return Rejeitar(alteracao, "O registro referencia outro que não existe no servidor.");
+
+        // Comanda fechada no celular offline: o número do recibo é dado aqui, pelo servidor.
+        if ((atual ?? recebida) is Comanda { Status: StatusComanda.Fechada } comanda)
+            await recibos.EmitirSeFaltarAsync(comanda.Id);
 
         return (atual ?? recebida) is Agendamento agendamento && await RecalcularConflitosAsync(agendamento, horarioAnterior)
             ? resultado with { Status = StatusItemSync.Conflito, Mensagem = "Choque de horário com outro agendamento: os dois foram marcados para a recepção resolver." }
