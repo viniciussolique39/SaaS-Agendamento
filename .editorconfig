@@ -70,3 +70,7 @@ dotnet_naming_style.pascal.capitalization = pascal_case
 
 dotnet_naming_rule.campos_privados.priority = 2
 dotnet_naming_rule.constantes.priority = 1
+
+# migrations do EF Core são geradas pela ferramenta
+[**/Migrations/*.cs]
+generated_code = true
