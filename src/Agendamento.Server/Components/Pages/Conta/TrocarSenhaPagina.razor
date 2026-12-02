@@ -1,0 +1,64 @@
+@page "/trocar-senha"
+@layout ContaLayout
+@attribute [ExcludeFromInteractiveRouting]
+@attribute [Authorize(Policy = Politicas.Autenticado)]
+@using Microsoft.AspNetCore.Authentication
+@inject AuthService Auth
+@inject NavigationManager Navegacao
+
+<PageTitle>Trocar senha - Agendamento</PageTitle>
+
+<p class="suave">Defina uma nova senha para continuar.</p>
+<Alerta Mensagem="@_erro" />
+
+<EditForm Model="Dados!" FormName="trocar-senha" OnSubmit="TrocarAsync">
+    <div class="campo">
+        <label for="atual">Senha atual</label>
+        <InputText id="atual" type="password" @bind-Value="Dados!.Atual" autocomplete="current-password" />
+    </div>
+    <div class="campo">
+        <label for="nova">Nova senha</label>
+        <InputText id="nova" type="password" @bind-Value="Dados!.Nova" autocomplete="new-password" />
+    </div>
+    <div class="campo">
+        <label for="confirmacao">Confirme a nova senha</label>
+        <InputText id="confirmacao" type="password" @bind-Value="Dados!.Confirmacao" autocomplete="new-password" />
+    </div>
+    <button class="botao primario" type="submit">Salvar e entrar</button>
+</EditForm>
+
+@code {
+    [CascadingParameter] HttpContext HttpContext { get; set; } = default!;
+    [SupplyParameterFromForm] FormSenha? Dados { get; set; }
+
+    string? _erro;
+
+    protected override void OnInitialized() => Dados ??= new();
+
+    async Task TrocarAsync()
+    {
+        var pedido = new Shared.Contratos.Auth.TrocarSenha(Dados!.Atual ?? "", Dados.Nova ?? "");
+        _erro = Dados.Nova != Dados.Confirmacao ? "A confirmação não confere com a nova senha." : Validacao.PrimeiroErro(pedido);
+
+        if (_erro is not null)
+            return;
+
+        var resultado = await Auth.TrocarSenhaAsync(pedido);
+
+        if (!resultado.Sucesso)
+        {
+            _erro = resultado.Erro.Mensagem;
+            return;
+        }
+
+        await HttpContext.SignInAsync(Esquemas.Cookie, PrincipalUsuario.Criar(resultado.Valor, Esquemas.Cookie));
+        Navegacao.NavigateTo("/", forceLoad: true);
+    }
+
+    sealed class FormSenha
+    {
+        public string? Atual { get; set; }
+        public string? Nova { get; set; }
+        public string? Confirmacao { get; set; }
+    }
+}

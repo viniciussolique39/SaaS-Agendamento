@@ -1,0 +1,10 @@
+@page "/acesso-negado"
+@attribute [Authorize(Policy = Politicas.Autenticado)]
+
+<PageTitle>Acesso negado</PageTitle>
+
+<div class="cartao">
+    <h1>Acesso negado</h1>
+    <p class="suave">Seu perfil não tem permissão para abrir esta tela.</p>
+    <a class="botao" href="/">Voltar para a agenda</a>
+</div>
