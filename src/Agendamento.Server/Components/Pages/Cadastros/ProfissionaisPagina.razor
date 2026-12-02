@@ -1,0 +1,141 @@
+@page "/profissionais"
+@attribute [Authorize(Policy = Politicas.Gestao)]
+@using AgendamentoLocal.Server.Features.Comum
+@using AgendamentoLocal.Server.Features.Profissionais
+@using AgendamentoLocal.Server.Features.Servicos
+@using AgendamentoLocal.Shared.Contratos.Profissionais
+@using AgendamentoLocal.Shared.Contratos.Servicos
+@using AgendamentoLocal.Shared.Entidades
+
+<PageTitle>Profissionais</PageTitle>
+
+<div class="cabecalho">
+    <h1>Profissionais</h1>
+    <button class="botao primario" @onclick="() => Editar(null)">Novo profissional</button>
+</div>
+
+<Alerta Mensagem="@_erro" />
+
+<div class="cartao">
+    <table class="tabela">
+        <thead><tr><th>Nome</th><th>Telefone</th><th>Serviços</th><th>Comissão</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var p in _profissionais)
+            {
+                <tr class="clicavel" @onclick="() => Editar(p)">
+                    <td><span class="cor-amostra" style="background:@p.Cor"></span><strong>@p.Nome</strong>@(p.Ativo ? "" : " (inativo)")</td>
+                    <td>@Telefone.Formatar(p.Telefone)</td>
+                    <td class="suave">@string.Join(", ", _servicos.Where(s => p.ServicoIds.Contains(s.Id)).Select(s => s.Nome))</td>
+                    <td>@p.ComissaoPercentual.ToString("0.##")%</td>
+                    <td class="acoes" @onclick:stopPropagation="true">
+                        <button class="botao pequeno" @onclick="() => _expediente = p">Expediente</button>
+                        <BotaoExcluir AoConfirmar="() => ExcluirAsync(p.Id)" />
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    @if (_profissionais.Count == 0)
+    {
+        <div class="vazio">Nenhum profissional cadastrado.</div>
+    }
+</div>
+
+@if (_form is not null)
+{
+    <Modal Titulo="@(_form.Id is null ? "Novo profissional" : "Editar profissional")" AoFechar="() => _form = null">
+        <ChildContent>
+            <Alerta Mensagem="@_erroForm" />
+            <div class="campo"><label>Nome</label><input @bind="_form.Nome" /></div>
+            <div class="linha">
+                <div class="campo"><label>Telefone</label><input @bind="_form.Telefone" placeholder="(67) 99999-9999" /></div>
+                <div class="campo"><label>Cor na agenda</label><input type="color" @bind="_form.Cor" style="height:42px" /></div>
+                <div class="campo"><label>Comissão (%)</label><input type="number" min="0" max="100" step="0.5" @bind="_form.Comissao" /></div>
+            </div>
+            <div class="campo">
+                <label>Serviços que realiza</label>
+                <div class="opcoes">
+                    @foreach (var s in _servicos)
+                    {
+                        <label class="opcao"><input type="checkbox" checked="@_form.ServicoIds.Contains(s.Id)" @onchange="() => Alternar(s.Id)" /> @s.Nome</label>
+                    }
+                </div>
+            </div>
+            <label class="opcao"><input type="checkbox" @bind="_form.Ativo" /> Ativo</label>
+        </ChildContent>
+        <Rodape>
+            <button class="botao" @onclick="() => _form = null">Cancelar</button>
+            <button class="botao primario" @onclick="SalvarAsync">Salvar</button>
+        </Rodape>
+    </Modal>
+}
+
+@if (_expediente is not null)
+{
+    <ExpedienteProfissional Profissional="_expediente" AoFechar="() => _expediente = null" />
+}
+
+@code {
+    List<ProfissionalDto> _profissionais = [];
+    List<ServicoDto> _servicos = [];
+    ProfissionalForm? _form;
+    ProfissionalDto? _expediente;
+    string? _erro;
+    string? _erroForm;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _servicos = await Ops.Executar((ServicoService s) => s.ListarAsync());
+        await CarregarAsync();
+    }
+
+    async Task CarregarAsync() => _profissionais = await Ops.Executar((ProfissionalService s) => s.ListarAsync(incluirInativos: true));
+
+    void Editar(ProfissionalDto? p)
+    {
+        _erroForm = null;
+        _form = p is null
+            ? new()
+            : new() { Id = p.Id, Nome = p.Nome, Telefone = Telefone.Formatar(p.Telefone), Cor = p.Cor, Comissao = p.ComissaoPercentual, Ativo = p.Ativo, ServicoIds = [.. p.ServicoIds] };
+    }
+
+    void Alternar(Guid servicoId)
+    {
+        if (!_form!.ServicoIds.Remove(servicoId))
+            _form.ServicoIds.Add(servicoId);
+    }
+
+    async Task SalvarAsync()
+    {
+        var dados = new SalvarProfissional(_form!.Nome, _form.Telefone, _form.Cor, _form.Comissao, [.. _form.ServicoIds], _form.Ativo);
+
+        if ((_erroForm = Validacao.PrimeiroErro(dados)) is not null)
+            return;
+
+        var resultado = await Ops.Executar((ProfissionalService s) => _form.Id is { } id ? s.AtualizarAsync(id, dados) : s.CriarAsync(dados));
+        _erroForm = resultado.Erro?.Mensagem;
+
+        if (resultado.Sucesso)
+        {
+            _form = null;
+            await CarregarAsync();
+        }
+    }
+
+    async Task ExcluirAsync(Guid id)
+    {
+        _erro = (await Ops.Executar((ExclusaoService s) => s.ExcluirAsync<Profissional>(id))).Erro?.Mensagem;
+        await CarregarAsync();
+    }
+
+    sealed class ProfissionalForm
+    {
+        public Guid? Id { get; init; }
+        public string Nome { get; set; } = "";
+        public string? Telefone { get; set; }
+        public string Cor { get; set; } = "#3B82F6";
+        public decimal Comissao { get; set; } = 40;
+        public bool Ativo { get; set; } = true;
+        public HashSet<Guid> ServicoIds { get; set; } = [];
+    }
+}
