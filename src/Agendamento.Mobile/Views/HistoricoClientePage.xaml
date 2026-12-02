@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:AgendamentoLocal.Mobile.ViewModels.Clientes"
+             x:Class="AgendamentoLocal.Mobile.Views.HistoricoClientePage"
+             x:DataType="vm:HistoricoClienteViewModel"
+             Title="Cliente">
+    <ContentPage.ToolbarItems>
+        <ToolbarItem Text="Editar" Command="{Binding EditarCommand}" />
+    </ContentPage.ToolbarItems>
+
+    <ScrollView>
+        <VerticalStackLayout Padding="16" Spacing="8">
+            <Label Text="{Binding Cliente.Nome, x:DataType=vm:HistoricoClienteViewModel}" Style="{StaticResource Titulo}" />
+            <Label Text="{Binding Contato}" Style="{StaticResource Suave}" />
+            <Border Style="{StaticResource Cartao}" BackgroundColor="#FFFBEB" IsVisible="{Binding Cliente.Observacoes, x:DataType=vm:HistoricoClienteViewModel, Converter={StaticResource TemValor}}">
+                <Label Text="{Binding Cliente.Observacoes, x:DataType=vm:HistoricoClienteViewModel}" />
+            </Border>
+            <Border Style="{StaticResource Cartao}">
+                <VerticalStackLayout Spacing="4">
+                    <Label Text="{Binding Indicadores}" />
+                    <Label Text="{Binding Preferencias}" Style="{StaticResource Suave}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Label Text="Observações" Style="{StaticResource Secao}" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <Entry Placeholder="Ex.: prefere máquina 2" Text="{Binding NovaObservacao}" />
+                <Button Grid.Column="1" Text="Adicionar" Command="{Binding AdicionarObservacaoCommand}" />
+            </Grid>
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Observacoes}">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                        <Label Text="{Binding .}" Style="{StaticResource Suave}" Margin="0,2" />
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+
+            <Label Text="Atendimentos" Style="{StaticResource Secao}" />
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Visitas}" Spacing="6">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:VisitaItem">
+                        <Border Style="{StaticResource Cartao}" BackgroundColor="{Binding CorStatus}">
+                            <VerticalStackLayout>
+                                <Label Text="{Binding Quando}" FontAttributes="Bold" />
+                                <Label Text="{Binding Descricao}" />
+                                <Label Text="{Binding Valor}" Style="{StaticResource Suave}" />
+                                <Label Text="{Binding Status}" Style="{StaticResource Suave}" FontAttributes="Bold" />
+                            </VerticalStackLayout>
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

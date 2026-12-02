@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<Shell xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+       xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+       xmlns:views="clr-namespace:AgendamentoLocal.Mobile.Views"
+       x:Class="AgendamentoLocal.Mobile.AppShell"
+       Title="Agendamento">
+    <TabBar>
+        <ShellContent Title="Agenda" Route="agenda" ContentTemplate="{DataTemplate views:AgendaPage}" />
+        <ShellContent Title="Clientes" Route="clientes" ContentTemplate="{DataTemplate views:ClientesPage}" />
+    </TabBar>
+</Shell>

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:AgendamentoLocal.Mobile.ViewModels.Agenda"
+             x:Class="AgendamentoLocal.Mobile.Views.AgendaPage"
+             x:DataType="vm:AgendaViewModel"
+             Title="Agenda">
+    <ContentPage.ToolbarItems>
+        <ToolbarItem Text="Novo" Command="{Binding NovoCommand}" />
+    </ContentPage.ToolbarItems>
+
+    <Grid RowDefinitions="Auto,Auto,*" Padding="12" RowSpacing="8">
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
+            <Button Text="◀" Style="{StaticResource Secundario}" Command="{Binding MudarDiaCommand}" CommandParameter="{x:Int32 -1}" />
+            <DatePicker Grid.Column="1" Date="{Binding Data}" Format="dd/MM/yyyy" HorizontalOptions="Center" />
+            <Button Grid.Column="2" Text="Hoje" Style="{StaticResource Secundario}" Command="{Binding HojeCommand}" />
+            <Button Grid.Column="3" Text="▶" Style="{StaticResource Secundario}" Command="{Binding MudarDiaCommand}" CommandParameter="{x:Int32 1}" />
+        </Grid>
+
+        <VerticalStackLayout Grid.Row="1" Spacing="4">
+            <Label Text="{Binding Titulo}" Style="{StaticResource Titulo}" />
+            <Picker ItemsSource="{Binding Profissionais}" SelectedItem="{Binding Profissional}" Title="Profissional" />
+        </VerticalStackLayout>
+
+        <RefreshView Grid.Row="2" Command="{Binding CarregarCommand}" IsRefreshing="{Binding Carregando}">
+            <CollectionView ItemsSource="{Binding Itens}" SelectionMode="None">
+                <CollectionView.EmptyView>
+                    <Label Text="Nenhum agendamento neste dia." Style="{StaticResource Suave}" HorizontalOptions="Center" Margin="0,40" />
+                </CollectionView.EmptyView>
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ItemAgenda">
+                        <Border Style="{StaticResource Cartao}" Margin="0,4" Padding="0" BackgroundColor="{Binding CorFundo}">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding Source={RelativeSource AncestorType={x:Type vm:AgendaViewModel}}, Path=AbrirCommand, x:DataType=vm:AgendaViewModel}" CommandParameter="{Binding .}" />
+                            </Border.GestureRecognizers>
+                            <Grid ColumnDefinitions="6,*">
+                                <BoxView Color="{Binding CorProfissional}" />
+                                <VerticalStackLayout Grid.Column="1" Padding="12,10" Spacing="2">
+                                    <Label Text="{Binding Horario}" FontAttributes="Bold" />
+                                    <Label Text="{Binding Cliente}" FontSize="16" />
+                                    <Label Text="{Binding Detalhe}" Style="{StaticResource Suave}" />
+                                    <Label Text="{Binding Status}" Style="{StaticResource Suave}" FontAttributes="Bold" />
+                                    <Label Text="Conflito de horário: remarque ou cancele um deles" TextColor="{StaticResource Perigo}" FontSize="12" IsVisible="{Binding Conflito}" />
+                                </VerticalStackLayout>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+        </RefreshView>
+    </Grid>
+</ContentPage>

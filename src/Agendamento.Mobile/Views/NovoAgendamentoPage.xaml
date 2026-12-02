@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:AgendamentoLocal.Mobile.ViewModels.Agenda"
+             xmlns:clientes="clr-namespace:AgendamentoLocal.Shared.Contratos.Clientes;assembly=Agendamento.Shared"
+             x:Class="AgendamentoLocal.Mobile.Views.NovoAgendamentoPage"
+             x:DataType="vm:NovoAgendamentoViewModel"
+             Title="Novo agendamento">
+    <ScrollView>
+        <VerticalStackLayout Padding="16" Spacing="6">
+            <Label Text="Cliente" Style="{StaticResource Secao}" />
+            <Border Style="{StaticResource Cartao}" IsVisible="{Binding Cliente, Converter={StaticResource TemValor}}">
+                <Label Text="{Binding Cliente.Nome, x:DataType=vm:NovoAgendamentoViewModel}" FontAttributes="Bold" />
+            </Border>
+            <Entry Placeholder="Buscar por nome ou telefone" Text="{Binding Busca}" />
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding ClientesEncontrados}">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="clientes:ClienteDto">
+                        <Button Style="{StaticResource Secundario}" Text="{Binding Nome}" Margin="0,2"
+                                Command="{Binding Source={RelativeSource AncestorType={x:Type vm:NovoAgendamentoViewModel}}, Path=EscolherClienteCommand, x:DataType=vm:NovoAgendamentoViewModel}"
+                                CommandParameter="{Binding .}" />
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+            <Button Text="+ Cadastrar cliente" Style="{StaticResource Secundario}" Command="{Binding CadastrarClienteCommand}" />
+
+            <Label Text="Profissional" Style="{StaticResource Secao}" />
+            <Picker ItemsSource="{Binding Profissionais}" SelectedItem="{Binding Profissional}" />
+
+            <Label Text="Serviços" Style="{StaticResource Secao}" />
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Servicos}">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ServicoEscolhido">
+                        <HorizontalStackLayout>
+                            <CheckBox IsChecked="{Binding Selecionado}" />
+                            <Label Text="{Binding Descricao}" VerticalOptions="Center" />
+                        </HorizontalStackLayout>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+            <Label Text="{Binding Total}" Style="{StaticResource Suave}" />
+
+            <Label Text="Data" Style="{StaticResource Secao}" />
+            <DatePicker Date="{Binding Data}" Format="dd/MM/yyyy" />
+
+            <HorizontalStackLayout>
+                <CheckBox IsChecked="{Binding Encaixe}" />
+                <Label Text="Encaixe (fora dos horários livres)" VerticalOptions="Center" />
+            </HorizontalStackLayout>
+            <TimePicker Time="{Binding HoraEncaixe}" Format="HH:mm" IsVisible="{Binding Encaixe}" />
+
+            <Label Text="Horários livres" Style="{StaticResource Secao}" IsVisible="{Binding Encaixe, Converter={StaticResource Inverter}}" />
+            <CollectionView ItemsSource="{Binding Horarios}" SelectionMode="Single" SelectedItem="{Binding Horario}"
+                            IsVisible="{Binding Encaixe, Converter={StaticResource Inverter}}" HeightRequest="200">
+                <CollectionView.ItemsLayout>
+                    <GridItemsLayout Orientation="Vertical" Span="4" HorizontalItemSpacing="6" VerticalItemSpacing="6" />
+                </CollectionView.ItemsLayout>
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="vm:HorarioLivre">
+                        <Border Style="{StaticResource Cartao}" Padding="8">
+                            <Label Text="{Binding Texto}" HorizontalOptions="Center" FontAttributes="Bold" />
+                        </Border>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+
+            <Button Text="Agendar" Command="{Binding SalvarCommand}" Margin="0,12" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>
