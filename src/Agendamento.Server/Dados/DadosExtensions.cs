@@ -6,14 +6,12 @@ namespace AgendamentoLocal.Server.Dados;
 
 public static class DadosExtensions
 {
-    public static IServiceCollection AddDados(this IServiceCollection services, string caminhoBanco)
+    public static IServiceCollection AddDados(this IServiceCollection services, string conexao)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(caminhoBanco)!);
-
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<ContextoAuditoria>();
         services.AddDbContext<AgendamentoDbContext>((provedor, opcoes) => opcoes
-            .UseSqlite($"Data Source={caminhoBanco}")
+            .UseSqlite(conexao)
             .AdicionarRegrasAgendamento(
                 provedor.GetRequiredService<ContextoAuditoria>(),
                 provedor.GetRequiredService<TimeProvider>()));
