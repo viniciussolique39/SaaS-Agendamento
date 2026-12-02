@@ -1,6 +1,7 @@
 using AgendamentoLocal.Shared.Contratos.Clientes;
+using AgendamentoLocal.Shared.Enums;
 
-namespace AgendamentoLocal.Server.Features.Clientes;
+namespace AgendamentoLocal.Shared.Regras;
 
 public static class CalculoIndicadores
 {

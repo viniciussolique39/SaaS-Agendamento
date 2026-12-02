@@ -1,5 +1,6 @@
 using AgendamentoLocal.Server.Dados;
 using AgendamentoLocal.Shared.Contratos.Clientes;
+using AgendamentoLocal.Shared.Regras;
 
 namespace AgendamentoLocal.Server.Features.Clientes;
 
