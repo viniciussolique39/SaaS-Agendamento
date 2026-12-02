@@ -17,6 +17,14 @@ jobs:
         with:
           global-json-file: global.json
 
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Instalar workload do app Android
+        run: dotnet workload install maui-android
+
       - name: Restaurar
         run: dotnet restore
 
