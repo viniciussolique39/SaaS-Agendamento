@@ -9,12 +9,21 @@ Gera a pasta final do sistema (dist/Agendamento) do zero:
       ├── config/     appsettings.json
       └── mobile/     Agendamento.apk (quando já tiver sido gerado)
 
-Uso:  pwsh build/build-release.ps1 [-Versao 1.0.0] [-Apk caminho\Agendamento.apk]
+Uso:
+  pwsh build/build-release.ps1 [-Versao 1.0.0] [-Apk caminho/Agendamento.apk]
+  pwsh build/build-release.ps1 -GerarApk      (assina com a keystore das variáveis de ambiente)
+
+Para -GerarApk (nunca coloque a keystore nem a senha no repositório):
+  AGENDAMENTO_KEYSTORE        caminho do arquivo .keystore
+  AGENDAMENTO_KEYSTORE_SENHA  senha da keystore e da chave
+  AGENDAMENTO_KEYSTORE_ALIAS  alias da chave (padrão: agendamento)
+
 Falha se encontrar na pasta final qualquer arquivo fora das regras (documentação, símbolos, scripts, código).
 #>
 param(
     [string] $Versao = "1.0.0",
-    [string] $Apk = ""
+    [string] $Apk = "",
+    [switch] $GerarApk
 )
 
 $ErrorActionPreference = "Stop"
@@ -38,6 +47,34 @@ function Publicar([string] $projeto, [string] $saida) {
         -p:SatelliteResourceLanguages=pt-BR `
         --nologo --verbosity quiet
     if ($LASTEXITCODE -ne 0) { throw "Falha ao publicar $projeto." }
+}
+
+function Gerar-Apk([string] $saida) {
+    if (-not $env:AGENDAMENTO_KEYSTORE -or -not $env:AGENDAMENTO_KEYSTORE_SENHA) {
+        throw "Defina AGENDAMENTO_KEYSTORE e AGENDAMENTO_KEYSTORE_SENHA para assinar o APK."
+    }
+
+    # 1.2.3 vira o versionCode 10203: cada versão publicada precisa de um número maior que a anterior.
+    $partes = ($Versao -split '[.-]')[0..2] | ForEach-Object { [int]$_ }
+    $codigo = $partes[0] * 10000 + $partes[1] * 100 + $partes[2]
+    $alias = if ($env:AGENDAMENTO_KEYSTORE_ALIAS) { $env:AGENDAMENTO_KEYSTORE_ALIAS } else { "agendamento" }
+
+    Write-Host "Gerando o APK assinado ($Versao, versionCode $codigo)..." -ForegroundColor Cyan
+    dotnet publish (Join-Path $raiz "src/Agendamento.Mobile") `
+        --framework net10.0-android `
+        --configuration Release `
+        --output $saida `
+        -p:ApplicationDisplayVersion=$Versao `
+        -p:ApplicationVersion=$codigo `
+        -p:AndroidKeyStore=true `
+        -p:AndroidSigningKeyStore=$env:AGENDAMENTO_KEYSTORE `
+        -p:AndroidSigningKeyAlias=$alias `
+        -p:AndroidSigningKeyPass=env:AGENDAMENTO_KEYSTORE_SENHA `
+        -p:AndroidSigningStorePass=env:AGENDAMENTO_KEYSTORE_SENHA `
+        --nologo --verbosity quiet
+    if ($LASTEXITCODE -ne 0) { throw "Falha ao gerar o APK." }
+
+    return (Get-ChildItem $saida -Filter "*-Signed.apk" | Select-Object -First 1).FullName
 }
 
 function Remover-Sobras([string] $pasta) {
@@ -77,7 +114,10 @@ Publicar "Agendamento.Desinstalador" (Join-Path $temporaria "desinstalador")
 Copy-Item (Join-Path $temporaria "instalador/Instalador.exe") $destino
 Copy-Item (Join-Path $temporaria "desinstalador/Desinstalador.exe") $destino
 Copy-Item (Join-Path $raiz "src/Agendamento.Server/appsettings.json") (Join-Path $app "config")
-Remove-Item $temporaria -Recurse -Force
+
+if ($GerarApk) {
+    $Apk = Gerar-Apk (Join-Path $temporaria "apk")
+}
 
 if ($Apk -and (Test-Path $Apk)) {
     Copy-Item $Apk (Join-Path $app "mobile/Agendamento.apk")
@@ -85,6 +125,7 @@ if ($Apk -and (Test-Path $Apk)) {
     Write-Host "APK não informado: app/mobile ficará vazia." -ForegroundColor Yellow
 }
 
+Remove-Item $temporaria -Recurse -Force -ErrorAction SilentlyContinue
 Remover-Sobras $app
 Validar-PastaFinal
 
