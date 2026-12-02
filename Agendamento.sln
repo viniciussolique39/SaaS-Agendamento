@@ -17,6 +17,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Agendamento.Instalador", "s
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Agendamento.Desinstalador", "src\Agendamento.Desinstalador\Agendamento.Desinstalador.csproj", "{D02A0003-685C-479A-8D13-722DF5E66567}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Agendamento.Mobile", "src\Agendamento.Mobile\Agendamento.Mobile.csproj", "{EA1590B1-0C8E-4436-9395-3D6070BDEF63}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -87,6 +89,18 @@ Global
 		{D02A0003-685C-479A-8D13-722DF5E66567}.Release|x64.Build.0 = Release|Any CPU
 		{D02A0003-685C-479A-8D13-722DF5E66567}.Release|x86.ActiveCfg = Release|Any CPU
 		{D02A0003-685C-479A-8D13-722DF5E66567}.Release|x86.Build.0 = Release|Any CPU
+		{EA1590B1-0C8E-4436-9395-3D6070BDEF63}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{EA1590B1-0C8E-4436-9395-3D6070BDEF63}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{EA1590B1-0C8E-4436-9395-3D6070BDEF63}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{EA1590B1-0C8E-4436-9395-3D6070BDEF63}.Debug|x64.Build.0 = Debug|Any CPU
+		{EA1590B1-0C8E-4436-9395-3D6070BDEF63}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{EA1590B1-0C8E-4436-9395-3D6070BDEF63}.Debug|x86.Build.0 = Debug|Any CPU
+		{EA1590B1-0C8E-4436-9395-3D6070BDEF63}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{EA1590B1-0C8E-4436-9395-3D6070BDEF63}.Release|Any CPU.Build.0 = Release|Any CPU
+		{EA1590B1-0C8E-4436-9395-3D6070BDEF63}.Release|x64.ActiveCfg = Release|Any CPU
+		{EA1590B1-0C8E-4436-9395-3D6070BDEF63}.Release|x64.Build.0 = Release|Any CPU
+		{EA1590B1-0C8E-4436-9395-3D6070BDEF63}.Release|x86.ActiveCfg = Release|Any CPU
+		{EA1590B1-0C8E-4436-9395-3D6070BDEF63}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -97,5 +111,6 @@ Global
 		{392C0D0A-7E5B-4A17-BA7B-06DD9C8464AE} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{D19AEA76-C33F-4CF2-A4C3-E9C472C4607F} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{D02A0003-685C-479A-8D13-722DF5E66567} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{EA1590B1-0C8E-4436-9395-3D6070BDEF63} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 	EndGlobalSection
 EndGlobal

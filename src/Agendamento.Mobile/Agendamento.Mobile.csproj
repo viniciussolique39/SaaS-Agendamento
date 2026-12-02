@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- net10.0 compila só a lógica (sem telas) para os testes rodarem sem emulador.
+         TargetFramework vem do Directory.Build.props e precisa ser limpo num projeto multi-alvo. -->
+    <TargetFramework></TargetFramework>
+    <TargetFrameworks>net10.0-android;net10.0</TargetFrameworks>
+    <EhAndroid Condition="$(TargetFramework.Contains('-android'))">true</EhAndroid>
+    <OutputType Condition="'$(EhAndroid)' == 'true'">Exe</OutputType>
+    <UseMaui Condition="'$(EhAndroid)' == 'true'">true</UseMaui>
+    <SingleProject>true</SingleProject>
+
+    <MauiEnableXamlCBindingWithSourceCompilation>true</MauiEnableXamlCBindingWithSourceCompilation>
+
+    <ApplicationTitle>Agendamento</ApplicationTitle>
+    <ApplicationId>br.com.agendamentolocal.app</ApplicationId>
+    <ApplicationDisplayVersion>1.0.0</ApplicationDisplayVersion>
+    <ApplicationVersion>1</ApplicationVersion>
+
+    <SupportedOSPlatformVersion Condition="'$(EhAndroid)' == 'true'">26.0</SupportedOSPlatformVersion>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+  </PropertyGroup>
+
+  <!-- Telas e código de plataforma ficam fora do alvo de testes. -->
+  <ItemGroup Condition="'$(EhAndroid)' != 'true'">
+    <Compile Remove="Views\**;Platforms\**;Interface\**;App.xaml.cs;AppShell.xaml.cs;MauiProgram.cs" />
+    <None Remove="**\*.xaml" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(EhAndroid)' == 'true'">
+    <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#2563EB" />
+    <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#2563EB" BaseSize="128,128" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Agendamento.Shared\Agendamento.Shared.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Maui.Controls" Condition="'$(EhAndroid)' == 'true'" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+  </ItemGroup>
+
+</Project>
