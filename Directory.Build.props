@@ -3,6 +3,11 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <LangVersion>latest</LangVersion>
+
+    <!-- Os namespaces usam AgendamentoLocal para não colidir com a entidade Agendamento. -->
+    <RootNamespace>$(MSBuildProjectName.Replace('Agendamento.', 'AgendamentoLocal.'))</RootNamespace>
+    <AssemblyName>$(MSBuildProjectName)</AssemblyName>
+
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
