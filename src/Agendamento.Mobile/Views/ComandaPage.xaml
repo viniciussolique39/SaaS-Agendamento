@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:AgendamentoLocal.Mobile.ViewModels.Comandas"
+             x:Class="AgendamentoLocal.Mobile.Views.ComandaPage"
+             x:DataType="vm:ComandaViewModel"
+             Title="Comanda">
+    <ScrollView>
+        <VerticalStackLayout Padding="16" Spacing="8">
+            <Label Text="{Binding Comanda.ClienteNome, x:DataType=vm:ComandaViewModel}" Style="{StaticResource Titulo}" />
+            <Label Text="{Binding Comanda.ProfissionalNome, x:DataType=vm:ComandaViewModel}" Style="{StaticResource Suave}" />
+
+            <Border Style="{StaticResource Cartao}">
+                <VerticalStackLayout BindableLayout.ItemsSource="{Binding Itens}" Spacing="4">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                            <Label Text="{Binding .}" />
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+            </Border>
+            <Label Text="{Binding Resumo}" FontAttributes="Bold" FontSize="17" />
+
+            <VerticalStackLayout IsVisible="{Binding Aberta}" Spacing="8">
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                    <Button Text="+ Serviço" Style="{StaticResource Secundario}" Command="{Binding AdicionarServicoCommand}" />
+                    <Button Grid.Column="1" Text="+ Produto" Style="{StaticResource Secundario}" Command="{Binding AdicionarProdutoCommand}" />
+                </Grid>
+                <Button Text="Fechar comanda (pagamento)" Command="{Binding FecharCommand}" />
+            </VerticalStackLayout>
+
+            <VerticalStackLayout IsVisible="{Binding Aberta, Converter={StaticResource Inverter}}" Spacing="8">
+                <Button Text="Compartilhar recibo (PDF)" Command="{Binding CompartilharReciboCommand}" CommandParameter="a4" />
+                <Button Text="Recibo para impressora térmica 80 mm" Style="{StaticResource Secundario}" Command="{Binding CompartilharReciboCommand}" CommandParameter="termica" />
+            </VerticalStackLayout>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

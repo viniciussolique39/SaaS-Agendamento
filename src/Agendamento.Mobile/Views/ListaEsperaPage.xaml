@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:AgendamentoLocal.Mobile.ViewModels.ListaEspera"
+             xmlns:espera="clr-namespace:AgendamentoLocal.Shared.Contratos.ListaEspera;assembly=Agendamento.Shared"
+             x:Class="AgendamentoLocal.Mobile.Views.ListaEsperaPage"
+             x:DataType="vm:ListaEsperaViewModel"
+             Title="Lista de espera">
+    <ContentPage.ToolbarItems>
+        <ToolbarItem Text="Adicionar" Command="{Binding AdicionarCommand}" />
+    </ContentPage.ToolbarItems>
+
+    <Grid RowDefinitions="Auto,Auto,*" Padding="12" RowSpacing="8">
+        <DatePicker Date="{Binding Data}" Format="dd/MM/yyyy" />
+        <Label Grid.Row="1" Text="Ao cancelar um agendamento, quem combina com o horário liberado é oferecido para encaixe." Style="{StaticResource Suave}" />
+        <CollectionView Grid.Row="2" ItemsSource="{Binding Pessoas}" SelectionMode="None">
+            <CollectionView.EmptyView>
+                <Label Text="Ninguém aguardando neste dia." Style="{StaticResource Suave}" HorizontalOptions="Center" Margin="0,40" />
+            </CollectionView.EmptyView>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="espera:ListaEsperaDto">
+                    <Border Style="{StaticResource Cartao}" Margin="0,3">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding Source={RelativeSource AncestorType={x:Type vm:ListaEsperaViewModel}}, Path=TirarCommand, x:DataType=vm:ListaEsperaViewModel}" CommandParameter="{Binding .}" />
+                        </Border.GestureRecognizers>
+                        <VerticalStackLayout>
+                            <Label Text="{Binding ClienteNome}" FontAttributes="Bold" />
+                            <Label Text="{Binding ServicoNome}" />
+                            <Label Style="{StaticResource Suave}">
+                                <Label.FormattedText>
+                                    <FormattedString>
+                                        <Span Text="{Binding FaixaInicio, StringFormat='das {0:HH:mm}'}" />
+                                        <Span Text="{Binding FaixaFim, StringFormat=' às {0:HH:mm}'}" />
+                                    </FormattedString>
+                                </Label.FormattedText>
+                            </Label>
+                        </VerticalStackLayout>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+    </Grid>
+</ContentPage>

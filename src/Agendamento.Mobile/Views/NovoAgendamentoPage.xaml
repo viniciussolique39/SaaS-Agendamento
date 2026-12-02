@@ -64,6 +64,16 @@
                 </CollectionView.ItemTemplate>
             </CollectionView>
 
+            <HorizontalStackLayout Margin="0,8,0,0">
+                <CheckBox IsChecked="{Binding Repetir}" />
+                <Label Text="Repetir (cliente fixo)" VerticalOptions="Center" />
+            </HorizontalStackLayout>
+            <Grid ColumnDefinitions="*,Auto,80" ColumnSpacing="8" IsVisible="{Binding Repetir}">
+                <Picker ItemsSource="{Binding Frequencias}" SelectedItem="{Binding Frequencia}" />
+                <Label Grid.Column="1" Text="vezes" VerticalOptions="Center" />
+                <Entry Grid.Column="2" Text="{Binding Vezes}" Keyboard="Numeric" />
+            </Grid>
+
             <Button Text="Agendar" Command="{Binding SalvarCommand}" Margin="0,12" />
         </VerticalStackLayout>
     </ScrollView>

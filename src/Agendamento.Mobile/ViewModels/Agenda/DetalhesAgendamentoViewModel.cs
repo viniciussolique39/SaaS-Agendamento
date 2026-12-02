@@ -10,7 +10,8 @@ using CommunityToolkit.Mvvm.Input;
 namespace AgendamentoLocal.Mobile.ViewModels.Agenda;
 
 public sealed partial class DetalhesAgendamentoViewModel(
-    AgendaLocal agenda, AgendamentosLocais agendamentos, PagamentosLocais pagamentos, CatalogoLocal catalogo, INavegacao navegacao, IDialogos dialogos)
+    AgendaLocal agenda, AgendamentosLocais agendamentos, PagamentosLocais pagamentos, ComandasLocais comandas, ListaEsperaLocal listaEspera,
+    CatalogoLocal catalogo, INavegacao navegacao, IDialogos dialogos)
     : ObservableObject
 {
     static readonly FormaPagamento[] _formas = Enum.GetValues<FormaPagamento>();
@@ -61,7 +62,32 @@ public sealed partial class DetalhesAgendamentoViewModel(
         if (acao.Status == StatusAgendamento.Cancelado && string.IsNullOrWhiteSpace(motivo))
             return;
 
-        await ConcluirAsync(await agendamentos.AlterarStatusAsync(Agendamento!.Id, acao.Status, motivo));
+        var (inicio, fim) = (Agendamento!.Inicio, Agendamento.Fim);
+        var resultado = await agendamentos.AlterarStatusAsync(Agendamento.Id, acao.Status, motivo);
+        await ConcluirAsync(resultado);
+
+        if (resultado.Sucesso && acao.Status == StatusAgendamento.Cancelado)
+            await OferecerListaDeEsperaAsync(inicio, fim);
+    }
+
+    [RelayCommand]
+    async Task AbrirComandaAsync() => await navegacao.IrParaAsync(Rotas.Comanda, await comandas.AbrirDoAgendamentoAsync(Agendamento!.Id));
+
+    // O horário cancelado ficou livre: oferece na hora quem da lista de espera combina com ele.
+    async Task OferecerListaDeEsperaAsync(DateTime inicio, DateTime fim)
+    {
+        var sugestoes = await listaEspera.SugestoesAsync(Agendamento!.ProfissionalId, inicio, fim);
+
+        if (sugestoes.Count == 0)
+            return;
+
+        var escolha = await dialogos.EscolherAsync("Horário liberado! Encaixar da lista de espera?", [.. sugestoes.Select(s => $"{s.ClienteNome} · {s.ServicoNome}")]);
+
+        if (sugestoes.FirstOrDefault(s => escolha == $"{s.ClienteNome} · {s.ServicoNome}") is { } pessoa)
+        {
+            var encaixe = await listaEspera.EncaixarAsync(pessoa.Id, Agendamento.ProfissionalId, inicio);
+            await dialogos.AvisarAsync(encaixe.Sucesso ? $"{pessoa.ClienteNome} encaixado(a)." : encaixe.Erro.Mensagem);
+        }
     }
 
     [RelayCommand]

@@ -29,7 +29,8 @@
                     </DataTemplate>
                 </BindableLayout.ItemTemplate>
             </FlexLayout>
-            <Button Text="Registrar pagamento" Command="{Binding PagarCommand}" IsVisible="{Binding PodePagar}" />
+            <Button Text="Comanda (produtos, desconto, recibo)" Command="{Binding AbrirComandaCommand}" IsVisible="{Binding PodePagar}" />
+            <Button Text="Pagamento rápido" Style="{StaticResource Secundario}" Command="{Binding PagarCommand}" IsVisible="{Binding PodePagar}" />
 
             <VerticalStackLayout IsVisible="{Binding PodeRemarcar}" Spacing="6">
                 <Label Text="Remarcar" Style="{StaticResource Secao}" />

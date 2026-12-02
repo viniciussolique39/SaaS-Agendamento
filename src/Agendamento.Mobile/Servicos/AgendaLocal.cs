@@ -39,6 +39,6 @@ public sealed class AgendaLocal(FabricaBanco fabrica, SessaoLocal sessao)
         return [.. agendamentos.Select(a => new AgendamentoDto(
             a.Id, a.ClienteId, clientes.GetValueOrDefault(a.ClienteId, "Cliente"),
             a.ProfissionalId, profissionais.GetValueOrDefault(a.ProfissionalId)?.Nome ?? "?", profissionais.GetValueOrDefault(a.ProfissionalId)?.Cor ?? "#2563EB",
-            a.Inicio, a.Fim, a.Status, a.ValorTotal, a.MotivoCancelamento, a.EmConflito, a.Encaixe, [.. itens[a.Id]]))];
+            a.Inicio, a.Fim, a.Status, a.ValorTotal, a.MotivoCancelamento, a.EmConflito, a.Encaixe, [.. itens[a.Id]], a.RecorrenciaId))];
     }
 }
