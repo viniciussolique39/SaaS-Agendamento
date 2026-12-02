@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:AgendamentoLocal.Mobile.ViewModels.Clientes"
+             xmlns:clientes="clr-namespace:AgendamentoLocal.Shared.Contratos.Clientes;assembly=Agendamento.Shared"
+             x:Class="AgendamentoLocal.Mobile.Views.ClientesPage"
+             x:DataType="vm:ClientesViewModel"
+             Title="Clientes">
+    <ContentPage.ToolbarItems>
+        <ToolbarItem Text="Novo" Command="{Binding NovoCommand}" />
+    </ContentPage.ToolbarItems>
+
+    <Grid RowDefinitions="Auto,*" Padding="12" RowSpacing="8">
+        <SearchBar Placeholder="Nome ou telefone" Text="{Binding Busca}" />
+        <CollectionView Grid.Row="1" ItemsSource="{Binding Clientes}" SelectionMode="None">
+            <CollectionView.EmptyView>
+                <Label Text="Nenhum cliente encontrado." Style="{StaticResource Suave}" HorizontalOptions="Center" Margin="0,40" />
+            </CollectionView.EmptyView>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="clientes:ClienteDto">
+                    <Border Style="{StaticResource Cartao}" Margin="0,3">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding Source={RelativeSource AncestorType={x:Type vm:ClientesViewModel}}, Path=AbrirCommand, x:DataType=vm:ClientesViewModel}" CommandParameter="{Binding .}" />
+                        </Border.GestureRecognizers>
+                        <VerticalStackLayout>
+                            <Label Text="{Binding Nome}" FontAttributes="Bold" />
+                            <Label Text="{Binding Telefone}" Style="{StaticResource Suave}" />
+                        </VerticalStackLayout>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+    </Grid>
+</ContentPage>

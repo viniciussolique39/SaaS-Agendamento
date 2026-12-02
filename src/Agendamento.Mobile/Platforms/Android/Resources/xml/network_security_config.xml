@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- O servidor local usa HTTP. Texto claro só é liberado para endereços de rede local; o resto continua exigindo HTTPS. -->
+<network-security-config>
+  <base-config cleartextTrafficPermitted="false" />
+  <domain-config cleartextTrafficPermitted="true">
+    <domain includeSubdomains="true">localhost</domain>
+    <domain includeSubdomains="true">10.0.2.2</domain>
+    <domain includeSubdomains="true">192.168.0.0</domain>
+    <domain includeSubdomains="true">local</domain>
+  </domain-config>
+</network-security-config>

@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<Application xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:interface="clr-namespace:AgendamentoLocal.Mobile.Interface"
+             x:Class="AgendamentoLocal.Mobile.App">
+    <Application.Resources>
+        <ResourceDictionary>
+            <interface:TemValorConverter x:Key="TemValor" />
+            <interface:InverterConverter x:Key="Inverter" />
+
+            <Color x:Key="Primaria">#2563EB</Color>
+            <Color x:Key="Fundo">#F4F6FA</Color>
+            <Color x:Key="Superficie">#FFFFFF</Color>
+            <Color x:Key="Borda">#E2E8F0</Color>
+            <Color x:Key="Texto">#0F172A</Color>
+            <Color x:Key="TextoSuave">#64748B</Color>
+            <Color x:Key="Perigo">#DC2626</Color>
+
+            <Style TargetType="ContentPage" ApplyToDerivedTypes="True">
+                <Setter Property="BackgroundColor" Value="{StaticResource Fundo}" />
+            </Style>
+            <Style TargetType="Label">
+                <Setter Property="TextColor" Value="{StaticResource Texto}" />
+                <Setter Property="FontSize" Value="15" />
+            </Style>
+            <Style x:Key="Suave" TargetType="Label">
+                <Setter Property="TextColor" Value="{StaticResource TextoSuave}" />
+                <Setter Property="FontSize" Value="13" />
+            </Style>
+            <Style x:Key="Titulo" TargetType="Label">
+                <Setter Property="FontSize" Value="20" />
+                <Setter Property="FontAttributes" Value="Bold" />
+            </Style>
+            <Style x:Key="Secao" TargetType="Label">
+                <Setter Property="FontSize" Value="13" />
+                <Setter Property="FontAttributes" Value="Bold" />
+                <Setter Property="TextColor" Value="{StaticResource TextoSuave}" />
+                <Setter Property="Margin" Value="0,12,0,4" />
+            </Style>
+            <Style TargetType="Button">
+                <Setter Property="BackgroundColor" Value="{StaticResource Primaria}" />
+                <Setter Property="TextColor" Value="White" />
+                <Setter Property="CornerRadius" Value="10" />
+                <Setter Property="FontAttributes" Value="Bold" />
+                <Setter Property="Padding" Value="14,10" />
+            </Style>
+            <Style x:Key="Secundario" TargetType="Button">
+                <Setter Property="BackgroundColor" Value="{StaticResource Superficie}" />
+                <Setter Property="TextColor" Value="{StaticResource Texto}" />
+                <Setter Property="BorderColor" Value="{StaticResource Borda}" />
+                <Setter Property="BorderWidth" Value="1" />
+                <Setter Property="CornerRadius" Value="10" />
+            </Style>
+            <Style x:Key="Cartao" TargetType="Border">
+                <Setter Property="BackgroundColor" Value="{StaticResource Superficie}" />
+                <Setter Property="Stroke" Value="{StaticResource Borda}" />
+                <Setter Property="StrokeShape" Value="RoundRectangle 12" />
+                <Setter Property="Padding" Value="14" />
+            </Style>
+            <Style TargetType="Entry">
+                <Setter Property="TextColor" Value="{StaticResource Texto}" />
+            </Style>
+            <Style TargetType="Shell" ApplyToDerivedTypes="True">
+                <Setter Property="Shell.BackgroundColor" Value="{StaticResource Primaria}" />
+                <Setter Property="Shell.ForegroundColor" Value="White" />
+                <Setter Property="Shell.TitleColor" Value="White" />
+                <Setter Property="Shell.TabBarBackgroundColor" Value="{StaticResource Superficie}" />
+                <Setter Property="Shell.TabBarTitleColor" Value="{StaticResource Primaria}" />
+                <Setter Property="Shell.TabBarUnselectedColor" Value="{StaticResource TextoSuave}" />
+            </Style>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

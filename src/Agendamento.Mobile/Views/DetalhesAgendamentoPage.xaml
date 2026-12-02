@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:AgendamentoLocal.Mobile.ViewModels.Agenda"
+             x:Class="AgendamentoLocal.Mobile.Views.DetalhesAgendamentoPage"
+             x:DataType="vm:DetalhesAgendamentoViewModel"
+             Title="Agendamento">
+    <ScrollView>
+        <VerticalStackLayout Padding="16" Spacing="8">
+            <Border Style="{StaticResource Cartao}">
+                <VerticalStackLayout Spacing="4">
+                    <Label Text="{Binding Agendamento.ClienteNome, x:DataType=vm:DetalhesAgendamentoViewModel}" Style="{StaticResource Titulo}" />
+                    <Label Text="{Binding Quando}" />
+                    <Label Text="{Binding Resumo}" Style="{StaticResource Suave}" />
+                    <Border BackgroundColor="{Binding CorStatus}" StrokeThickness="0" StrokeShape="RoundRectangle 20" Padding="10,4" HorizontalOptions="Start">
+                        <Label Text="{Binding Status}" FontAttributes="Bold" FontSize="13" />
+                    </Border>
+                    <Button Text="Ver histórico do cliente" Style="{StaticResource Secundario}" Command="{Binding VerClienteCommand}" Margin="0,6,0,0" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Label Text="Ações" Style="{StaticResource Secao}" />
+            <FlexLayout BindableLayout.ItemsSource="{Binding Acoes}" Wrap="Wrap">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:AcaoStatus">
+                        <Button Text="{Binding Texto}" Style="{StaticResource Secundario}" Margin="0,0,6,6"
+                                Command="{Binding Source={RelativeSource AncestorType={x:Type vm:DetalhesAgendamentoViewModel}}, Path=MudarStatusCommand, x:DataType=vm:DetalhesAgendamentoViewModel}"
+                                CommandParameter="{Binding .}" />
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </FlexLayout>
+            <Button Text="Registrar pagamento" Command="{Binding PagarCommand}" IsVisible="{Binding PodePagar}" />
+
+            <VerticalStackLayout IsVisible="{Binding PodeRemarcar}" Spacing="6">
+                <Label Text="Remarcar" Style="{StaticResource Secao}" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <DatePicker Date="{Binding DataRemarcacao}" Format="dd/MM/yyyy" />
+                    <Button Grid.Column="1" Text="Ver horários" Style="{StaticResource Secundario}" Command="{Binding BuscarHorariosRemarcacaoCommand}" />
+                </Grid>
+                <FlexLayout BindableLayout.ItemsSource="{Binding HorariosRemarcacao}" Wrap="Wrap">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="vm:HorarioLivre">
+                            <Button Text="{Binding Texto}" Style="{StaticResource Secundario}" Margin="0,0,6,6"
+                                    Command="{Binding Source={RelativeSource AncestorType={x:Type vm:DetalhesAgendamentoViewModel}}, Path=RemarcarCommand, x:DataType=vm:DetalhesAgendamentoViewModel}"
+                                    CommandParameter="{Binding .}" />
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </FlexLayout>
+            </VerticalStackLayout>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>
