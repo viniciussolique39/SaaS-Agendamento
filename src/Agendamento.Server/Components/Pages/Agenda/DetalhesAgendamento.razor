@@ -1,0 +1,80 @@
+@using AgendamentoLocal.Server.Features.Agendamentos
+@using AgendamentoLocal.Server.Features.Comandas
+@using AgendamentoLocal.Shared.Contratos.Agendamentos
+@using AgendamentoLocal.Shared.Contratos.Profissionais
+
+<Modal Titulo="@Agendamento.ClienteNome" Largo="true" AoFechar="AoFechar">
+    <Alerta Mensagem="@_erro" />
+    @if (Agendamento.EmConflito)
+    {
+        <Alerta Tipo="aviso" Mensagem="Conflito de horário com outro agendamento do mesmo profissional. Remarque ou cancele um deles." />
+    }
+
+    <div class="duas-colunas">
+        <div>
+            <p>
+                <StatusBadge Status="Agendamento.Status" />
+                @if (Agendamento.Encaixe) { <span class="status st-EmAtendimento">Encaixe</span> }
+            </p>
+            <p><strong>@HoraLocal.Formatar(Agendamento.Inicio, Fuso, "dddd, dd/MM/yyyy")</strong><br />
+                @HoraLocal.Formatar(Agendamento.Inicio, Fuso, "HH:mm") às @HoraLocal.Formatar(Agendamento.Fim, Fuso, "HH:mm") com @Agendamento.ProfissionalNome</p>
+            <p>@string.Join(", ", Agendamento.Servicos.Select(s => s.Nome)) · <strong>@FormatoBrasil.Moeda(Agendamento.ValorTotal)</strong></p>
+            @if (Agendamento.MotivoCancelamento is { } motivo)
+            {
+                <p class="suave">Motivo do cancelamento: @motivo</p>
+            }
+            <p><a href="/clientes/@Agendamento.ClienteId">Ver histórico do cliente →</a></p>
+
+            <div class="barra">
+                @foreach (var status in RegrasAgendamento.ProximosStatus(Agendamento.Status).Where(s => s != StatusAgendamento.Cancelado))
+                {
+                    <button class="botao pequeno" @onclick="() => MudarStatusAsync(status, null)">@Acao(status)</button>
+                }
+            </div>
+            <AcoesAgendamento Agendamento="Agendamento" Fuso="Fuso" Profissionais="Profissionais" AoAlterar="AoAlterar" />
+        </div>
+
+        <div>
+            <h3>Histórico</h3>
+            <ul class="linha-tempo">
+                @foreach (var evento in _trilha)
+                {
+                    <li><div class="quando">@HoraLocal.Formatar(evento.DataHora, Fuso) · @(evento.Usuario ?? "Sistema")</div>@evento.Descricao</li>
+                }
+            </ul>
+        </div>
+    </div>
+</Modal>
+
+@code {
+    [Parameter, EditorRequired] public AgendamentoDto Agendamento { get; set; } = default!;
+    [Parameter, EditorRequired] public TimeZoneInfo Fuso { get; set; } = TimeZoneInfo.Utc;
+    [Parameter, EditorRequired] public List<ProfissionalDto> Profissionais { get; set; } = [];
+    [Parameter] public EventCallback<AgendamentoDto?> AoAlterar { get; set; }
+    [Parameter] public EventCallback AoFechar { get; set; }
+
+    List<EventoAgendamento> _trilha = [];
+    string? _erro;
+
+    protected override async Task OnParametersSetAsync() =>
+        _trilha = await Ops.Executar((TrilhaAgendamentoService s) => s.ObterAsync(Agendamento.Id));
+
+    static string Acao(StatusAgendamento status) => status switch
+    {
+        StatusAgendamento.Agendado => "Desfazer confirmação",
+        StatusAgendamento.Confirmado => "Confirmar",
+        StatusAgendamento.EmAtendimento => "Iniciar atendimento",
+        StatusAgendamento.Concluido => "Concluir",
+        StatusAgendamento.Faltou => "Marcar falta",
+        _ => RegrasAgendamento.Descrever(status)
+    };
+
+    async Task MudarStatusAsync(StatusAgendamento status, string? motivo)
+    {
+        var resultado = await Ops.Executar((AgendamentoService s) => s.AlterarStatusAsync(Agendamento.Id, new AlterarStatus(status, motivo)));
+        _erro = resultado.Erro?.Mensagem;
+
+        if (resultado.Sucesso)
+            await AoAlterar.InvokeAsync(resultado.Valor);
+    }
+}

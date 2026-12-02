@@ -1,0 +1,52 @@
+@using AgendamentoLocal.Server.Components.Pages.Clientes
+@using AgendamentoLocal.Server.Features.Clientes
+@using AgendamentoLocal.Shared.Contratos.Clientes
+
+@if (Selecionado is { } cliente)
+{
+    <div class="barra">
+        <strong>@cliente.Nome</strong> <span class="suave">@Telefone.Formatar(cliente.Telefone)</span>
+        <button class="botao pequeno" @onclick="() => SelecionadoChanged.InvokeAsync(null)">Trocar</button>
+    </div>
+}
+else
+{
+    <input placeholder="Digite o nome ou telefone" @bind="_busca" @bind:event="oninput" @bind:after="BuscarAsync" />
+    @if (_encontrados.Count > 0 || !string.IsNullOrWhiteSpace(_busca))
+    {
+        <div class="cartao" style="padding:.25rem; margin-top:.25rem; max-height:220px; overflow:auto">
+            <table class="tabela">
+                @foreach (var c in _encontrados)
+                {
+                    <tr class="clicavel" @onclick="() => SelecionadoChanged.InvokeAsync(c)">
+                        <td>@c.Nome</td><td class="suave">@Telefone.Formatar(c.Telefone)</td>
+                    </tr>
+                }
+                <tr class="clicavel" @onclick="() => _cadastrando = true"><td colspan="2">+ Cadastrar "@_busca"</td></tr>
+            </table>
+        </div>
+    }
+}
+
+@if (_cadastrando)
+{
+    <ClienteFormulario NomeInicial="@_busca" AoFechar="() => _cadastrando = false" AoSalvar="AoCadastrarAsync" />
+}
+
+@code {
+    [Parameter] public ClienteDto? Selecionado { get; set; }
+    [Parameter] public EventCallback<ClienteDto?> SelecionadoChanged { get; set; }
+
+    List<ClienteDto> _encontrados = [];
+    string? _busca;
+    bool _cadastrando;
+
+    async Task BuscarAsync() =>
+        _encontrados = string.IsNullOrWhiteSpace(_busca) ? [] : await Ops.Executar((ClienteService s) => s.ListarAsync(_busca, 8));
+
+    async Task AoCadastrarAsync(ClienteDto cliente)
+    {
+        _cadastrando = false;
+        await SelecionadoChanged.InvokeAsync(cliente);
+    }
+}

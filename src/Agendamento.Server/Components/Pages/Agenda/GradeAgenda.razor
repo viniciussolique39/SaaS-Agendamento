@@ -1,0 +1,128 @@
+@using AgendamentoLocal.Shared.Contratos.Agendamentos
+@using AgendamentoLocal.Shared.Contratos.Horarios
+
+<div class="agenda">
+    <div class="agenda-grade" style="grid-template-columns: 56px repeat(@Colunas.Count, minmax(140px, 1fr))">
+        <div class="agenda-cabecalho"></div>
+        @foreach (var coluna in Colunas)
+        {
+            <div class="agenda-cabecalho" style="@(coluna.Cor is { } cor ? $"border-bottom: 3px solid {cor}" : "")">@coluna.Titulo</div>
+        }
+
+        <div class="agenda-horas" style="height:@(Altura)px">
+            @for (var hora = HoraInicio; hora < HoraFim; hora++)
+            {
+                <div class="agenda-hora" style="height:@(60 * PxPorMinuto)px">@($"{hora:00}:00")</div>
+            }
+        </div>
+
+        @foreach (var coluna in Colunas)
+        {
+            <div class="agenda-coluna" style="height:@(Altura)px">
+                @foreach (var (inicio, fim) in ForaDoExpediente(coluna))
+                {
+                    <div class="agenda-fora" style="top:@(inicio * PxPorMinuto)px; height:@((fim - inicio) * PxPorMinuto)px"></div>
+                }
+
+                @for (var minuto = 0; minuto < TotalMinutos; minuto += 30)
+                {
+                    var hora = TimeOnly.FromTimeSpan(TimeSpan.FromMinutes(HoraInicio * 60 + minuto));
+                    <div class="agenda-linha" style="height:@(30 * PxPorMinuto)px; position:relative" @onclick="() => AoClicarHorario.InvokeAsync((coluna, hora))"></div>
+                }
+
+                @if (MinutoAgora(coluna) is { } agora)
+                {
+                    <div class="agenda-agora" style="top:@(agora * PxPorMinuto)px"></div>
+                }
+
+                @{ var itens = ItensDa(coluna); var faixas = PosicaoItem.Distribuir(itens.Select(a => (a.Id, a.Inicio, a.Fim))); }
+                @foreach (var a in itens)
+                {
+                    var (faixa, total) = faixas[a.Id];
+                    <div class="agenda-item st-@a.Status @(a.EmConflito ? "conflito" : "")"
+                         style="@Posicionar(a, faixa, total)" title="@Descrever(a)" @onclick="() => AoClicarAgendamento.InvokeAsync(a)">
+                        <strong>@HoraLocal.Formatar(a.Inicio, Fuso, "HH:mm") @a.ClienteNome</strong>
+                        <span>@string.Join(", ", a.Servicos.Select(s => s.Nome))</span>
+                        @if (Colunas.All(c => c.ProfissionalId is null))
+                        {
+                            <div class="suave">@a.ProfissionalNome</div>
+                        }
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    const double PxPorMinuto = 1.6;
+
+    [Parameter, EditorRequired] public List<ColunaAgenda> Colunas { get; set; } = [];
+    [Parameter, EditorRequired] public List<AgendamentoDto> Agendamentos { get; set; } = [];
+    [Parameter, EditorRequired] public List<HorarioTrabalhoDto> Expedientes { get; set; } = [];
+    [Parameter, EditorRequired] public TimeZoneInfo Fuso { get; set; } = TimeZoneInfo.Utc;
+    [Parameter] public int HoraInicio { get; set; } = 8;
+    [Parameter] public int HoraFim { get; set; } = 20;
+    [Parameter] public EventCallback<AgendamentoDto> AoClicarAgendamento { get; set; }
+    [Parameter] public EventCallback<(ColunaAgenda Coluna, TimeOnly Hora)> AoClicarHorario { get; set; }
+
+    int TotalMinutos => (HoraFim - HoraInicio) * 60;
+
+    double Altura => TotalMinutos * PxPorMinuto;
+
+    List<AgendamentoDto> ItensDa(ColunaAgenda coluna) =>
+        [.. Agendamentos.Where(a => DateOnly.FromDateTime(HoraLocal.ParaLocal(a.Inicio, Fuso)) == coluna.Data
+                                  && (coluna.ProfissionalId is null || a.ProfissionalId == coluna.ProfissionalId))];
+
+    double Minuto(DateTime utc) => (HoraLocal.ParaLocal(utc, Fuso).TimeOfDay - TimeSpan.FromHours(HoraInicio)).TotalMinutes;
+
+    string Posicionar(AgendamentoDto a, int faixa, int total)
+    {
+        var topo = Math.Max(0, Minuto(a.Inicio)) * PxPorMinuto;
+        var altura = Math.Max(22, (a.Fim - a.Inicio).TotalMinutes * PxPorMinuto - 2);
+        var largura = 100.0 / total;
+
+        return FormattableString.Invariant(
+            $"top:{topo}px; height:{altura}px; left:calc({largura * faixa}% + 3px); width:calc({largura}% - 6px); right:auto; border-left-color:{a.ProfissionalCor}");
+    }
+
+    string Descrever(AgendamentoDto a) =>
+        $"{a.ClienteNome} · {RegrasAgendamento.Descrever(a.Status)}{(a.Encaixe ? " · encaixe" : "")}{(a.EmConflito ? " · CONFLITO de horário" : "")}";
+
+    double? MinutoAgora(ColunaAgenda coluna)
+    {
+        var agora = HoraLocal.ParaLocal(DateTime.UtcNow, Fuso);
+        var minuto = (agora.TimeOfDay - TimeSpan.FromHours(HoraInicio)).TotalMinutes;
+
+        return DateOnly.FromDateTime(agora) == coluna.Data && minuto >= 0 && minuto <= TotalMinutos ? minuto : null;
+    }
+
+    // Faixas hachuradas onde o profissional não trabalha (só quando a coluna é de um profissional).
+    IEnumerable<(double Inicio, double Fim)> ForaDoExpediente(ColunaAgenda coluna)
+    {
+        if (coluna.ProfissionalId is null)
+            yield break;
+
+        var cursor = 0.0;
+
+        foreach (var (inicio, fim) in Trabalho(coluna))
+        {
+            if (inicio > cursor)
+                yield return (cursor, inicio);
+
+            cursor = Math.Max(cursor, fim);
+        }
+
+        if (cursor < TotalMinutos)
+            yield return (cursor, TotalMinutos);
+    }
+
+    IEnumerable<(double, double)> Trabalho(ColunaAgenda coluna) =>
+        Expedientes
+            .Where(h => h.ProfissionalId == coluna.ProfissionalId && h.DiaSemana == coluna.Data.DayOfWeek)
+            .SelectMany(h => h is { IntervaloInicio: { } p, IntervaloFim: { } v } ? new[] { (h.Inicio, p), (v, h.Fim) } : [(h.Inicio, h.Fim)])
+            .Select(f => (Minutos(f.Item1), Minutos(f.Item2)))
+            .OrderBy(f => f.Item1);
+
+    double Minutos(TimeOnly hora) => Math.Clamp((hora.ToTimeSpan() - TimeSpan.FromHours(HoraInicio)).TotalMinutes, 0, TotalMinutos);
+}

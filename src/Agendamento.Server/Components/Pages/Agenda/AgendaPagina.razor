@@ -1,0 +1,149 @@
+@page "/"
+@attribute [Authorize]
+@using AgendamentoLocal.Server.Features.Agendamentos
+@using AgendamentoLocal.Server.Features.Comum
+@using AgendamentoLocal.Server.Features.Horarios
+@using AgendamentoLocal.Server.Features.Profissionais
+@using AgendamentoLocal.Server.Features.Servicos
+@using AgendamentoLocal.Shared.Contratos.Agendamentos
+@using AgendamentoLocal.Shared.Contratos.Horarios
+@using AgendamentoLocal.Shared.Contratos.Profissionais
+@using AgendamentoLocal.Shared.Contratos.Servicos
+
+<PageTitle>Agenda</PageTitle>
+
+<div class="cabecalho">
+    <h1>Agenda <span class="suave" style="font-weight:400">· @TituloPeriodo</span></h1>
+    <div class="barra">
+        <div class="grupo-botoes">
+            <button class="botao" @onclick="() => MudarDataAsync(-1)">◀</button>
+            <button class="botao" @onclick="IrParaHojeAsync">Hoje</button>
+            <button class="botao" @onclick="() => MudarDataAsync(1)">▶</button>
+        </div>
+        <input type="date" style="width:auto" @bind="_data" @bind:after="CarregarAsync" />
+        <div class="grupo-botoes">
+            <button class="botao @(_semana ? "" : "ativo")" @onclick="() => MudarVisaoAsync(false)">Dia</button>
+            <button class="botao @(_semana ? "ativo" : "")" @onclick="() => MudarVisaoAsync(true)">Semana</button>
+        </div>
+        @if (_profissionais.Count > 1)
+        {
+            <select style="width:auto" @bind="_profissionalId" @bind:after="CarregarAsync">
+                <option value="">Todos os profissionais</option>
+                @foreach (var p in _profissionais)
+                {
+                    <option value="@p.Id">@p.Nome</option>
+                }
+            </select>
+        }
+        <button class="botao primario" @onclick="() => AbrirNovo(null, null)">Novo agendamento</button>
+    </div>
+</div>
+
+@if (_agendamentos.Any(a => a.EmConflito))
+{
+    <Alerta Tipo="aviso" Mensagem="Há agendamentos em conflito de horário (criados offline no mesmo horário). Eles aparecem com borda vermelha: remarque ou cancele um deles." />
+}
+
+<GradeAgenda Colunas="Colunas" Agendamentos="_agendamentos" Expedientes="_expedientes" Fuso="_fuso"
+             HoraInicio="HoraInicio" HoraFim="HoraFim"
+             AoClicarAgendamento="a => _selecionado = a" AoClicarHorario="c => AbrirNovo(c.Coluna, c.Hora)" />
+
+<div class="legenda">
+    @foreach (var status in Enum.GetValues<StatusAgendamento>())
+    {
+        <StatusBadge Status="status" />
+    }
+</div>
+
+@if (_novo is not null)
+{
+    <NovoAgendamento Profissionais="_profissionais" Servicos="_servicos" Fuso="_fuso" Sugestao="_novo"
+                     AoFechar="() => _novo = null" AoSalvar="AoSalvarAsync" />
+}
+
+@if (_selecionado is not null)
+{
+    <DetalhesAgendamento Agendamento="_selecionado" Fuso="_fuso" Profissionais="_profissionais"
+                         AoFechar="() => _selecionado = null" AoAlterar="AoAlterarAsync" />
+}
+
+@code {
+    List<ProfissionalDto> _profissionais = [];
+    List<ServicoDto> _servicos = [];
+    List<HorarioTrabalhoDto> _expedientes = [];
+    List<AgendamentoDto> _agendamentos = [];
+    TimeZoneInfo _fuso = TimeZoneInfo.Utc;
+    DateOnly _data;
+    Guid? _profissionalId;
+    bool _semana;
+    SugestaoAgendamento? _novo;
+    AgendamentoDto? _selecionado;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _fuso = await Ops.Executar((FusoHorarioNegocio f) => f.ObterAsync());
+        _data = HoraLocal.Hoje(_fuso);
+        _profissionais = await Ops.Executar((ProfissionalService s) => s.ListarAsync());
+        _servicos = await Ops.Executar((ServicoService s) => s.ListarAsync());
+        _expedientes = await Ops.Executar((HorarioService s) => s.ListarAsync(null));
+        await CarregarAsync();
+    }
+
+    DateOnly Inicio => _semana ? _data.AddDays(-(((int)_data.DayOfWeek + 6) % 7)) : _data;
+
+    int Dias => _semana ? 7 : 1;
+
+    // Mostra das 8h às 20h, alargando se algum expediente ou agendamento sair dessa faixa.
+    int HoraInicio => Math.Min(8, _expedientes.Select(h => h.Inicio.Hour).DefaultIfEmpty(8).Min());
+
+    int HoraFim => Math.Max(20, _expedientes.Select(h => h.Fim.Minute > 0 ? h.Fim.Hour + 1 : h.Fim.Hour).DefaultIfEmpty(20).Max());
+
+    string TituloPeriodo => _semana
+        ? $"{Inicio:dd/MM} a {Inicio.AddDays(6):dd/MM/yyyy}"
+        : _data.ToString("dddd, dd 'de' MMMM", FormatoBrasil.Cultura);
+
+    List<ColunaAgenda> Colunas => _semana
+        ? [.. Enumerable.Range(0, 7).Select(d => Inicio.AddDays(d)).Select(d => new ColunaAgenda(d.ToString("ddd dd/MM", FormatoBrasil.Cultura), d, _profissionalId))]
+        : [.. ProfissionaisVisiveis.Select(p => new ColunaAgenda(p.Nome, _data, p.Id, p.Cor))];
+
+    IEnumerable<ProfissionalDto> ProfissionaisVisiveis => _profissionais.Where(p => _profissionalId is null || p.Id == _profissionalId);
+
+    async Task CarregarAsync()
+    {
+        var de = HoraLocal.ParaUtc(Inicio, TimeOnly.MinValue, _fuso);
+        _agendamentos = await Ops.Executar((AgendamentoService s) => s.ListarAsync(de, de.AddDays(Dias), _profissionalId));
+    }
+
+    Task MudarDataAsync(int sentido)
+    {
+        _data = _data.AddDays(sentido * Dias);
+        return CarregarAsync();
+    }
+
+    Task IrParaHojeAsync()
+    {
+        _data = HoraLocal.Hoje(_fuso);
+        return CarregarAsync();
+    }
+
+    Task MudarVisaoAsync(bool semana)
+    {
+        _semana = semana;
+        return CarregarAsync();
+    }
+
+    void AbrirNovo(ColunaAgenda? coluna, TimeOnly? hora) =>
+        _novo = new SugestaoAgendamento(coluna?.Data ?? _data, hora, coluna?.ProfissionalId ?? _profissionalId);
+
+    async Task AoSalvarAsync()
+    {
+        _novo = null;
+        await CarregarAsync();
+    }
+
+    async Task AoAlterarAsync(AgendamentoDto? atualizado)
+    {
+        _selecionado = atualizado;
+        await CarregarAsync();
+    }
+}
