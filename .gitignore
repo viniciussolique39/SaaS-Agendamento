@@ -516,3 +516,6 @@ secrets.json
 
 # planilhas reais de importação de clientes
 dados-importacao/
+
+# banco local de desenvolvimento
+dados-dev/
