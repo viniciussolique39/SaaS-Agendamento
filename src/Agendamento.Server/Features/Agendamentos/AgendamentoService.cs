@@ -1,6 +1,7 @@
 using AgendamentoLocal.Server.Dados;
 using AgendamentoLocal.Server.Features.Auth;
 using AgendamentoLocal.Server.Features.Comum;
+using AgendamentoLocal.Server.Features.Sync;
 using AgendamentoLocal.Shared.Contratos.Agendamentos;
 using AgendamentoLocal.Shared.Disponibilidade;
 using AgendamentoLocal.Shared.Regras;
@@ -66,6 +67,7 @@ public sealed class AgendamentoService(
         agendamento.Status = dados.Status;
         agendamento.MotivoCancelamento = dados.Status == StatusAgendamento.Cancelado ? dados.Motivo!.Trim() : agendamento.MotivoCancelamento;
         await db.SaveChangesAsync();
+        await ConflitoHorario.RecalcularAsync(db, agendamento.ProfissionalId, agendamento.Inicio);
 
         return await RecarregarAsync(id);
     }
@@ -81,6 +83,7 @@ public sealed class AgendamentoService(
             if (await ValidarRemarcacaoAsync(agendamento, dados) is { } erro)
                 return erro;
 
+            var (profissionalAnterior, inicioAnterior) = (agendamento.ProfissionalId, agendamento.Inicio);
             var duracao = agendamento.Fim - agendamento.Inicio;
             agendamento.ProfissionalId = dados.ProfissionalId ?? agendamento.ProfissionalId;
             agendamento.Inicio = dados.NovoInicio;
@@ -88,6 +91,7 @@ public sealed class AgendamentoService(
             agendamento.Encaixe = dados.Encaixe;
             agendamento.EmConflito = false;
             await db.SaveChangesAsync();
+            await ConflitoHorario.RecalcularAsync(db, profissionalAnterior, inicioAnterior);
 
             return await RecarregarAsync(id);
         });

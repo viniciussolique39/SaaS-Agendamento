@@ -13,5 +13,6 @@ public partial class AppShell : Shell
         Routing.RegisterRoute(Rotas.DetalhesAgendamento, typeof(DetalhesAgendamentoPage));
         Routing.RegisterRoute(Rotas.HistoricoCliente, typeof(HistoricoClientePage));
         Routing.RegisterRoute(Rotas.FormularioCliente, typeof(ClienteFormularioPage));
+        Routing.RegisterRoute(Rotas.LeitorQrCode, typeof(LeitorQrPage));
     }
 }

@@ -1,0 +1,137 @@
+@page "/dispositivos"
+@attribute [Authorize(Policy = Politicas.Administrador)]
+@using AgendamentoLocal.Server.Features.Comum
+@using AgendamentoLocal.Server.Features.Sync
+@using AgendamentoLocal.Server.Features.Usuarios
+@using AgendamentoLocal.Shared.Contratos.Sync
+@using AgendamentoLocal.Shared.Contratos.Usuarios
+@using AgendamentoLocal.Shared.Entidades
+@inject EnderecosServidor Enderecos
+
+<PageTitle>Dispositivos</PageTitle>
+
+<div class="cabecalho">
+    <h1>Dispositivos</h1>
+    <button class="botao primario" @onclick="AbrirPareamento">Parear novo aparelho</button>
+</div>
+
+<Alerta Mensagem="@_erro" />
+
+<div class="cartao">
+    <table class="tabela">
+        <thead><tr><th>Aparelho</th><th>Usuário</th><th>Última sincronização</th><th>Situação</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var d in _dispositivos)
+            {
+                <tr>
+                    <td><strong>@d.Nome</strong><div class="suave">@d.Modelo</div></td>
+                    <td>@d.Usuario</td>
+                    <td>@(d.UltimaSincronizacao?.ToLocalTime().ToString("dd/MM/yyyy HH:mm") ?? "nunca")</td>
+                    <td>@(d.Bloqueado ? "Bloqueado" : "Ativo")</td>
+                    <td class="acoes">
+                        <button class="botao pequeno" @onclick="() => AlternarBloqueioAsync(d)">@(d.Bloqueado ? "Desbloquear" : "Bloquear")</button>
+                        <BotaoExcluir Texto="Remover" AoConfirmar="() => RemoverAsync(d.Id)" />
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    @if (_dispositivos.Count == 0)
+    {
+        <div class="vazio">Nenhum celular pareado ainda.</div>
+    }
+</div>
+
+@if (_pareando)
+{
+    <Modal Titulo="Parear novo aparelho" AoFechar="() => _pareando = false">
+        <Alerta Mensagem="@_erroConvite" />
+        @if (_convite is null)
+        {
+            <div class="campo">
+                <label>Usuário do aparelho</label>
+                <select @bind="_usuarioId">
+                    @foreach (var u in _usuarios)
+                    {
+                        <option value="@u.Id">@u.Nome (@u.Perfil)</option>
+                    }
+                </select>
+            </div>
+            <div class="campo">
+                <label>Endereço deste servidor na rede Wi-Fi</label>
+                <select @bind="_url">
+                    @foreach (var url in _urls)
+                    {
+                        <option value="@url">@url</option>
+                    }
+                </select>
+            </div>
+            <button class="botao primario" @onclick="GerarAsync">Gerar QR Code</button>
+        }
+        else
+        {
+            <div style="text-align:center">
+                <img src="@_imagem" alt="QR Code de pareamento" style="width:260px; max-width:100%" />
+                <p>No app: <strong>Sincronização → Ler QR Code</strong>.</p>
+                <p class="suave">Ou digite no app o endereço <strong>@_convite.Url</strong> e o código</p>
+                <p style="font-size:1.8rem; font-weight:700; letter-spacing:.15em">@_convite.Codigo</p>
+                <p class="suave">O código vale por 15 minutos e só pode ser usado uma vez.</p>
+                <button class="botao" @onclick="ConcluirAsync">Concluído</button>
+            </div>
+        }
+    </Modal>
+}
+
+@code {
+    List<DispositivoDto> _dispositivos = [];
+    List<UsuarioDto> _usuarios = [];
+    List<string> _urls = [];
+    Guid _usuarioId;
+    string? _url;
+    ConvitePareamento? _convite;
+    string? _imagem;
+    bool _pareando;
+    string? _erro;
+    string? _erroConvite;
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+
+    async Task CarregarAsync() => _dispositivos = await Ops.Executar((DispositivoService s) => s.ListarAsync());
+
+    async Task AbrirPareamento()
+    {
+        _usuarios = [.. (await Ops.Executar((UsuarioService s) => s.ListarAsync())).Where(u => u.Ativo)];
+        _urls = Enderecos.Listar();
+        (_usuarioId, _url, _convite, _erroConvite, _pareando) = (_usuarios.FirstOrDefault()?.Id ?? Guid.Empty, _urls.FirstOrDefault(), null, null, true);
+
+        if (_urls.Count == 0)
+            _erroConvite = "Este computador não está conectado a nenhuma rede.";
+    }
+
+    async Task GerarAsync()
+    {
+        var resultado = await Ops.Executar((PareamentoService s) => s.GerarConviteAsync(_usuarioId, _url ?? ""));
+        _erroConvite = resultado.Erro?.Mensagem;
+
+        if (resultado.Sucesso)
+            (_convite, _imagem) = (resultado.Valor, QrCode.ParaImagem(resultado.Valor));
+    }
+
+    async Task ConcluirAsync()
+    {
+        _pareando = false;
+        await CarregarAsync();
+    }
+
+    async Task AlternarBloqueioAsync(DispositivoDto d)
+    {
+        _erro = (await Ops.Executar((DispositivoService s) => s.DefinirBloqueioAsync(d.Id, !d.Bloqueado))).Erro?.Mensagem;
+        await CarregarAsync();
+    }
+
+    async Task RemoverAsync(Guid id)
+    {
+        _erro = (await Ops.Executar((ExclusaoService s) => s.ExcluirAsync<Dispositivo>(id))).Erro?.Mensagem;
+        await CarregarAsync();
+    }
+}

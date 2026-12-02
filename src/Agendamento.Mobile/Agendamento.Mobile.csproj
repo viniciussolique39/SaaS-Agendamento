@@ -32,12 +32,29 @@
     <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#2563EB" BaseSize="128,128" />
   </ItemGroup>
 
+  <!-- O EF Core e a sincronização usam reflexão (entidades descobertas em tempo de execução):
+       esses assemblies não podem ser podados no APK de Release. -->
+  <PropertyGroup Condition="'$(EhAndroid)' == 'true'">
+    <TrimMode>partial</TrimMode>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(EhAndroid)' == 'true'">
+    <TrimmerRootAssembly Include="Agendamento.Shared" />
+    <TrimmerRootAssembly Include="Agendamento.Mobile" />
+    <TrimmerRootAssembly Include="Microsoft.EntityFrameworkCore" />
+    <TrimmerRootAssembly Include="Microsoft.EntityFrameworkCore.Relational" />
+    <TrimmerRootAssembly Include="Microsoft.EntityFrameworkCore.Sqlite" />
+    <TrimmerRootAssembly Include="Microsoft.Data.Sqlite" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\Agendamento.Shared\Agendamento.Shared.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Maui.Controls" Condition="'$(EhAndroid)' == 'true'" />
+    <PackageReference Include="ZXing.Net.Maui.Controls" Condition="'$(EhAndroid)' == 'true'" />
+    <PackageReference Include="Xamarin.AndroidX.Work.Runtime" Condition="'$(EhAndroid)' == 'true'" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
   </ItemGroup>

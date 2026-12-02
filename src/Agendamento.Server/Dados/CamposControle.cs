@@ -12,7 +12,8 @@ public static class CamposControle
         nameof(EntidadeSincronizavel.UpdatedBy),
         nameof(EntidadeSincronizavel.SyncVersion),
         nameof(EntidadeSincronizavel.OriginDeviceId),
-        nameof(EntidadeSincronizavel.VersoesCampos)
+        nameof(EntidadeSincronizavel.VersoesCampos),
+        nameof(Dispositivo.UltimaSincronizacao)
     ];
 
     public static bool Contem(string campo) => _nomes.Contains(campo);

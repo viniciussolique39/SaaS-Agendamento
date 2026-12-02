@@ -20,11 +20,13 @@ public sealed class AppDeTeste : IDisposable
 
     public DateOnly Dia => DateOnly.FromDateTime(Relogio.Agora).AddDays(7);
 
-    public AppDeTeste()
+    public AppDeTeste(bool popular = true)
     {
         Fabrica = new FabricaBanco(_arquivo, Sessao, Relogio);
         Fabrica.InicializarAsync().GetAwaiter().GetResult();
-        PopularComoSeViesseDoServidor();
+
+        if (popular)
+            PopularComoSeViesseDoServidor();
     }
 
     public CatalogoLocal Catalogo => new(Fabrica, Sessao);
