@@ -1,0 +1,149 @@
+@page "/usuarios"
+@attribute [Authorize(Policy = Politicas.Administrador)]
+@using AgendamentoLocal.Server.Features.Profissionais
+@using AgendamentoLocal.Server.Features.Usuarios
+@using AgendamentoLocal.Shared.Contratos.Profissionais
+@using AgendamentoLocal.Shared.Contratos.Usuarios
+
+<PageTitle>Usuários</PageTitle>
+
+<div class="cabecalho">
+    <h1>Usuários</h1>
+    <button class="botao primario" @onclick="() => Editar(null)">Novo usuário</button>
+</div>
+
+<Alerta Mensagem="@_erro" />
+
+<div class="cartao">
+    <table class="tabela">
+        <thead><tr><th>Nome</th><th>Login</th><th>Perfil</th><th>Situação</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var u in _usuarios)
+            {
+                <tr class="clicavel" @onclick="() => Editar(u)">
+                    <td><strong>@u.Nome</strong></td>
+                    <td>@u.Login</td>
+                    <td>@DescreverPerfil(u)</td>
+                    <td>@(u.Ativo ? u.TrocarSenha ? "Aguardando troca de senha" : "Ativo" : "Inativo")</td>
+                    <td class="acoes" @onclick:stopPropagation="true"><BotaoExcluir AoConfirmar="() => ExcluirAsync(u.Id)" /></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@if (_form is not null)
+{
+    <Modal Titulo="@(_form.Id is null ? "Novo usuário" : "Editar usuário")" AoFechar="() => _form = null">
+        <ChildContent>
+            <Alerta Mensagem="@_erroForm" />
+            <div class="campo"><label>Nome</label><input @bind="_form.Nome" /></div>
+            <div class="campo"><label>Login</label><input @bind="_form.Login" disabled="@(_form.Id is not null)" /></div>
+            <div class="linha">
+                <div class="campo">
+                    <label>Perfil</label>
+                    <select @bind="_form.Perfil">
+                        <option value="@PerfilUsuario.Administrador">Administrador</option>
+                        <option value="@PerfilUsuario.Recepcao">Recepção</option>
+                        <option value="@PerfilUsuario.Profissional">Profissional</option>
+                    </select>
+                </div>
+                <div class="campo">
+                    <label>Profissional vinculado</label>
+                    <select @bind="_form.ProfissionalId">
+                        <option value="">Nenhum</option>
+                        @foreach (var p in _profissionais)
+                        {
+                            <option value="@p.Id">@p.Nome</option>
+                        }
+                    </select>
+                </div>
+            </div>
+            <div class="campo">
+                <label>@(_form.Id is null ? "Senha inicial" : "Redefinir senha (opcional)")</label>
+                <input type="password" @bind="_form.Senha" autocomplete="new-password" />
+                <div class="suave">O usuário troca a senha no primeiro acesso.</div>
+            </div>
+            @if (_form.Id is not null)
+            {
+                <label class="opcao"><input type="checkbox" @bind="_form.Ativo" /> Ativo</label>
+            }
+        </ChildContent>
+        <Rodape>
+            <button class="botao" @onclick="() => _form = null">Cancelar</button>
+            <button class="botao primario" @onclick="SalvarAsync">Salvar</button>
+        </Rodape>
+    </Modal>
+}
+
+@code {
+    List<UsuarioDto> _usuarios = [];
+    List<ProfissionalDto> _profissionais = [];
+    UsuarioForm? _form;
+    string? _erro;
+    string? _erroForm;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _profissionais = await Ops.Executar((ProfissionalService s) => s.ListarAsync());
+        await CarregarAsync();
+    }
+
+    async Task CarregarAsync() => _usuarios = await Ops.Executar((UsuarioService s) => s.ListarAsync());
+
+    void Editar(UsuarioDto? u)
+    {
+        _erroForm = null;
+        _form = u is null ? new() : new() { Id = u.Id, Nome = u.Nome, Login = u.Login, Perfil = u.Perfil, ProfissionalId = u.ProfissionalId, Ativo = u.Ativo };
+    }
+
+    async Task SalvarAsync()
+    {
+        var resultado = _form!.Id is { } id ? await AtualizarAsync(id) : await CriarAsync();
+        _erroForm = resultado;
+
+        if (resultado is null)
+        {
+            _form = null;
+            await CarregarAsync();
+        }
+    }
+
+    async Task<string?> CriarAsync()
+    {
+        var dados = new NovoUsuario(_form!.Nome, _form.Login, _form.Senha ?? "", _form.Perfil, _form.ProfissionalId);
+
+        return Validacao.PrimeiroErro(dados) ?? (await Ops.Executar((UsuarioService s) => s.CriarAsync(dados))).Erro?.Mensagem;
+    }
+
+    async Task<string?> AtualizarAsync(Guid id)
+    {
+        var dados = new AtualizarUsuario(_form!.Nome, _form.Perfil, _form.ProfissionalId, _form.Ativo, string.IsNullOrEmpty(_form.Senha) ? null : _form.Senha);
+
+        return Validacao.PrimeiroErro(dados) ?? (await Ops.Executar((UsuarioService s) => s.AtualizarAsync(id, dados))).Erro?.Mensagem;
+    }
+
+    async Task ExcluirAsync(Guid id)
+    {
+        _erro = (await Ops.Executar((UsuarioService s) => s.ExcluirAsync(id))).Erro?.Mensagem;
+        await CarregarAsync();
+    }
+
+    string DescreverPerfil(UsuarioDto u) => u.Perfil switch
+    {
+        PerfilUsuario.Recepcao => "Recepção",
+        PerfilUsuario.Profissional => $"Profissional ({_profissionais.FirstOrDefault(p => p.Id == u.ProfissionalId)?.Nome})",
+        _ => "Administrador"
+    };
+
+    sealed class UsuarioForm
+    {
+        public Guid? Id { get; init; }
+        public string Nome { get; set; } = "";
+        public string Login { get; set; } = "";
+        public string? Senha { get; set; }
+        public PerfilUsuario Perfil { get; set; } = PerfilUsuario.Recepcao;
+        public Guid? ProfissionalId { get; set; }
+        public bool Ativo { get; set; } = true;
+    }
+}

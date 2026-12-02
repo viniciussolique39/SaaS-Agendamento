@@ -1,0 +1,24 @@
+@if (_confirmando)
+{
+    <span class="barra" style="display:inline-flex">
+        <button class="botao pequeno perigo" type="button" @onclick="ConfirmarAsync">Confirmar</button>
+        <button class="botao pequeno" type="button" @onclick="() => _confirmando = false">Não</button>
+    </span>
+}
+else
+{
+    <button class="botao pequeno perigo" type="button" @onclick="() => _confirmando = true">@Texto</button>
+}
+
+@code {
+    [Parameter] public string Texto { get; set; } = "Excluir";
+    [Parameter] public EventCallback AoConfirmar { get; set; }
+
+    bool _confirmando;
+
+    async Task ConfirmarAsync()
+    {
+        _confirmando = false;
+        await AoConfirmar.InvokeAsync();
+    }
+}

@@ -1,0 +1,93 @@
+@using AgendamentoLocal.Server.Features.Comum
+@using AgendamentoLocal.Server.Features.Horarios
+@using AgendamentoLocal.Shared.Contratos.Horarios
+@using AgendamentoLocal.Shared.Contratos.Profissionais
+@using AgendamentoLocal.Shared.Entidades
+
+<Modal Titulo="@($"Expediente de {Profissional.Nome}")" Largo="true" AoFechar="AoFechar">
+    <Alerta Mensagem="@_erro" />
+    <table class="tabela">
+        <thead><tr><th>Dia</th><th>Início</th><th>Fim</th><th>Intervalo</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var h in _horarios)
+            {
+                <tr>
+                    <td>@NomeDia(h.DiaSemana)</td>
+                    <td>@h.Inicio.ToString("HH:mm")</td>
+                    <td>@h.Fim.ToString("HH:mm")</td>
+                    <td>@(h.IntervaloInicio is { } i ? $"{i:HH:mm} – {h.IntervaloFim:HH:mm}" : "—")</td>
+                    <td class="acoes"><BotaoExcluir AoConfirmar="() => ExcluirAsync(h.Id)" /></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    @if (_horarios.Count == 0)
+    {
+        <div class="vazio">Sem expediente cadastrado: o profissional não aparece com horários livres.</div>
+    }
+
+    <h3 class="secao">Adicionar expediente</h3>
+    <div class="opcoes" style="margin-bottom:.75rem">
+        @foreach (var dia in _diasDaSemana)
+        {
+            <label class="opcao"><input type="checkbox" checked="@_dias.Contains(dia)" @onchange="() => AlternarDia(dia)" /> @NomeDia(dia)</label>
+        }
+    </div>
+    <div class="linha">
+        <div class="campo"><label>Início</label><input type="time" @bind="_inicio" /></div>
+        <div class="campo"><label>Fim</label><input type="time" @bind="_fim" /></div>
+        <div class="campo"><label>Intervalo de</label><input type="time" @bind="_pausa" /></div>
+        <div class="campo"><label>até</label><input type="time" @bind="_volta" /></div>
+    </div>
+    <button class="botao primario" @onclick="AdicionarAsync">Adicionar nos dias marcados</button>
+</Modal>
+
+@code {
+    [Parameter, EditorRequired] public ProfissionalDto Profissional { get; set; } = default!;
+    [Parameter] public EventCallback AoFechar { get; set; }
+
+    static readonly DayOfWeek[] _diasDaSemana =
+        [DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday, DayOfWeek.Saturday, DayOfWeek.Sunday];
+
+    List<HorarioTrabalhoDto> _horarios = [];
+    HashSet<DayOfWeek> _dias = [DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday];
+    TimeOnly _inicio = new(9, 0);
+    TimeOnly _fim = new(18, 0);
+    TimeOnly? _pausa = new(12, 0);
+    TimeOnly? _volta = new(13, 0);
+    string? _erro;
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+
+    async Task CarregarAsync() => _horarios = await Ops.Executar((HorarioService s) => s.ListarAsync(Profissional.Id));
+
+    void AlternarDia(DayOfWeek dia)
+    {
+        if (!_dias.Remove(dia))
+            _dias.Add(dia);
+    }
+
+    async Task AdicionarAsync()
+    {
+        _erro = null;
+
+        foreach (var dia in _dias.Order())
+        {
+            var dados = new SalvarHorarioTrabalho(Profissional.Id, dia, _inicio, _fim, _pausa, _volta);
+            var resultado = await Ops.Executar((HorarioService s) => s.CriarAsync(dados));
+
+            if (!resultado.Sucesso)
+                _erro = $"{NomeDia(dia)}: {resultado.Erro.Mensagem}";
+        }
+
+        await CarregarAsync();
+    }
+
+    async Task ExcluirAsync(Guid id)
+    {
+        await Ops.Executar((ExclusaoService s) => s.ExcluirAsync<HorarioTrabalho>(id));
+        await CarregarAsync();
+    }
+
+    static string NomeDia(DayOfWeek dia) => FormatoBrasil.Cultura.DateTimeFormat.GetDayName(dia);
+}

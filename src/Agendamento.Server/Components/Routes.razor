@@ -1,0 +1,10 @@
+<Router AppAssembly="typeof(Program).Assembly">
+    <Found Context="rota">
+        <AuthorizeRouteView RouteData="rota" DefaultLayout="typeof(PortalLayout)">
+            <NotAuthorized>
+                <RedirecionarLogin />
+            </NotAuthorized>
+        </AuthorizeRouteView>
+        <FocusOnNavigate RouteData="rota" Selector="h1" />
+    </Found>
+</Router>

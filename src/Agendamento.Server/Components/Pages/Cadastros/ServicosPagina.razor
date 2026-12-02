@@ -1,0 +1,113 @@
+@page "/servicos"
+@attribute [Authorize(Policy = Politicas.Gestao)]
+@using AgendamentoLocal.Server.Features.Comum
+@using AgendamentoLocal.Server.Features.Servicos
+@using AgendamentoLocal.Shared.Contratos.Servicos
+@using AgendamentoLocal.Shared.Entidades
+
+<PageTitle>Serviços</PageTitle>
+
+<div class="cabecalho">
+    <h1>Serviços</h1>
+    <div class="barra">
+        <label class="opcao"><input type="checkbox" @bind="_mostrarInativos" @bind:after="CarregarAsync" /> Mostrar inativos</label>
+        <button class="botao primario" @onclick="() => Editar(null)">Novo serviço</button>
+    </div>
+</div>
+
+<Alerta Mensagem="@_erro" />
+
+<div class="cartao">
+    <table class="tabela">
+        <thead><tr><th>Nome</th><th>Duração</th><th>Preço</th><th>Situação</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var s in _servicos)
+            {
+                <tr class="clicavel" @onclick="() => Editar(s)">
+                    <td><strong>@s.Nome</strong><div class="suave">@s.Descricao</div></td>
+                    <td>@s.DuracaoMinutos min</td>
+                    <td>@FormatoBrasil.Moeda(s.Preco)</td>
+                    <td>@(s.Ativo ? "Ativo" : "Inativo")</td>
+                    <td class="acoes" @onclick:stopPropagation="true">
+                        <BotaoExcluir AoConfirmar="() => ExcluirAsync(s.Id)" />
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    @if (_servicos.Count == 0)
+    {
+        <div class="vazio">Nenhum serviço cadastrado.</div>
+    }
+</div>
+
+@if (_form is not null)
+{
+    <Modal Titulo="@(_form.Id is null ? "Novo serviço" : "Editar serviço")" AoFechar="() => _form = null">
+        <ChildContent>
+            <Alerta Mensagem="@_erroForm" />
+            <div class="campo"><label>Nome</label><input @bind="_form.Nome" /></div>
+            <div class="campo"><label>Descrição</label><textarea rows="2" @bind="_form.Descricao"></textarea></div>
+            <div class="linha">
+                <div class="campo"><label>Preço (R$)</label><input type="number" step="0.01" min="0" @bind="_form.Preco" /></div>
+                <div class="campo"><label>Duração (min)</label><input type="number" step="5" min="5" @bind="_form.DuracaoMinutos" /></div>
+            </div>
+            <label class="opcao"><input type="checkbox" @bind="_form.Ativo" /> Ativo</label>
+        </ChildContent>
+        <Rodape>
+            <button class="botao" @onclick="() => _form = null">Cancelar</button>
+            <button class="botao primario" @onclick="SalvarAsync">Salvar</button>
+        </Rodape>
+    </Modal>
+}
+
+@code {
+    List<ServicoDto> _servicos = [];
+    ServicoForm? _form;
+    bool _mostrarInativos;
+    string? _erro;
+    string? _erroForm;
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+
+    async Task CarregarAsync() => _servicos = await Ops.Executar((ServicoService s) => s.ListarAsync(_mostrarInativos));
+
+    void Editar(ServicoDto? servico)
+    {
+        _erroForm = null;
+        _form = servico is null ? new() : new() { Id = servico.Id, Nome = servico.Nome, Descricao = servico.Descricao, Preco = servico.Preco, DuracaoMinutos = servico.DuracaoMinutos, Ativo = servico.Ativo };
+    }
+
+    async Task SalvarAsync()
+    {
+        var dados = new SalvarServico(_form!.Nome, _form.Descricao, _form.Preco, _form.DuracaoMinutos, _form.Ativo);
+
+        if ((_erroForm = Validacao.PrimeiroErro(dados)) is not null)
+            return;
+
+        var resultado = await Ops.Executar((ServicoService s) => _form.Id is { } id ? s.AtualizarAsync(id, dados) : s.CriarAsync(dados));
+        _erroForm = resultado.Erro?.Mensagem;
+
+        if (resultado.Sucesso)
+        {
+            _form = null;
+            await CarregarAsync();
+        }
+    }
+
+    async Task ExcluirAsync(Guid id)
+    {
+        _erro = (await Ops.Executar((ExclusaoService s) => s.ExcluirAsync<Servico>(id))).Erro?.Mensagem;
+        await CarregarAsync();
+    }
+
+    sealed class ServicoForm
+    {
+        public Guid? Id { get; init; }
+        public string Nome { get; set; } = "";
+        public string? Descricao { get; set; }
+        public decimal Preco { get; set; }
+        public int DuracaoMinutos { get; set; } = 30;
+        public bool Ativo { get; set; } = true;
+    }
+}

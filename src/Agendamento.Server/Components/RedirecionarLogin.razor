@@ -1,0 +1,18 @@
+@inject NavigationManager Navegacao
+
+@code {
+    [CascadingParameter]
+    Task<AuthenticationState> Autenticacao { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var usuario = (await Autenticacao).User;
+
+        if (usuario.Identity?.IsAuthenticated != true)
+            Navegacao.NavigateTo("/login", forceLoad: true);
+        else if (usuario.HasClaim(c => c.Type == TiposClaim.TrocarSenha))
+            Navegacao.NavigateTo("/trocar-senha", forceLoad: true);
+        else
+            Navegacao.NavigateTo("/acesso-negado");
+    }
+}

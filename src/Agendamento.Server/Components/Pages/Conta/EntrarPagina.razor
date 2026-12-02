@@ -1,0 +1,52 @@
+@page "/login"
+@layout ContaLayout
+@attribute [ExcludeFromInteractiveRouting]
+@using AgendamentoLocal.Shared.Contratos.Auth
+@using Microsoft.AspNetCore.Authentication
+@inject AuthService Auth
+@inject NavigationManager Navegacao
+
+<PageTitle>Entrar - Agendamento</PageTitle>
+
+<Alerta Mensagem="@_erro" />
+
+<EditForm Model="Dados!" FormName="login" OnSubmit="EntrarAsync">
+    <div class="campo">
+        <label for="usuario">Usuário</label>
+        <InputText id="usuario" @bind-Value="Dados!.Usuario" autocomplete="username" autofocus />
+    </div>
+    <div class="campo">
+        <label for="senha">Senha</label>
+        <InputText id="senha" type="password" @bind-Value="Dados!.Senha" autocomplete="current-password" />
+    </div>
+    <button class="botao primario" type="submit">Entrar</button>
+</EditForm>
+
+@code {
+    [CascadingParameter] HttpContext HttpContext { get; set; } = default!;
+    [SupplyParameterFromForm] FormLogin? Dados { get; set; }
+
+    string? _erro;
+
+    protected override void OnInitialized() => Dados ??= new();
+
+    async Task EntrarAsync()
+    {
+        var resultado = await Auth.EntrarAsync(new Shared.Contratos.Auth.Login(Dados!.Usuario ?? "", Dados.Senha ?? ""));
+
+        if (!resultado.Sucesso)
+        {
+            _erro = resultado.Erro.Mensagem;
+            return;
+        }
+
+        await HttpContext.SignInAsync(Esquemas.Cookie, PrincipalUsuario.Criar(resultado.Valor, Esquemas.Cookie));
+        Navegacao.NavigateTo(resultado.Valor.TrocarSenha ? "/trocar-senha" : "/", forceLoad: true);
+    }
+
+    sealed class FormLogin
+    {
+        public string? Usuario { get; set; }
+        public string? Senha { get; set; }
+    }
+}

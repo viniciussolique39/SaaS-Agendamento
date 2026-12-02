@@ -1,0 +1,135 @@
+@using AgendamentoLocal.Server.Features.Agendamentos
+@using AgendamentoLocal.Server.Features.Comandas
+@using AgendamentoLocal.Server.Features.Disponibilidade
+@using AgendamentoLocal.Shared.Contratos.Agendamentos
+@using AgendamentoLocal.Shared.Contratos.Disponibilidade
+@using AgendamentoLocal.Shared.Contratos.Profissionais
+
+<div class="barra secao">
+    @if (RegrasAgendamento.PodeRemarcar(Agendamento.Status))
+    {
+        <button class="botao pequeno @(_acao == Acao.Remarcar ? "ativo" : "")" @onclick="() => AbrirAsync(Acao.Remarcar)">Remarcar</button>
+    }
+    @if (RegrasAgendamento.ProximosStatus(Agendamento.Status).Contains(StatusAgendamento.Cancelado))
+    {
+        <button class="botao pequeno perigo @(_acao == Acao.Cancelar ? "ativo" : "")" @onclick="() => AbrirAsync(Acao.Cancelar)">Cancelar</button>
+    }
+    @if (RegrasAgendamento.Ativo(Agendamento.Status) && Agendamento.Status != StatusAgendamento.Concluido)
+    {
+        <button class="botao pequeno @(_acao == Acao.Pagamento ? "ativo" : "")" @onclick="() => AbrirAsync(Acao.Pagamento)">Registrar pagamento</button>
+    }
+</div>
+
+<Alerta Mensagem="@_erro" />
+
+@switch (_acao)
+{
+    case Acao.Cancelar:
+        <div class="cartao">
+            <div class="campo"><label>Motivo do cancelamento</label><input @bind="_motivo" /></div>
+            <button class="botao perigo" @onclick="CancelarAsync">Confirmar cancelamento</button>
+        </div>
+        break;
+
+    case Acao.Pagamento:
+        <div class="cartao">
+            <div class="linha">
+                <div class="campo"><label>Valor (R$)</label><input type="number" step="0.01" @bind="_valor" /></div>
+                <div class="campo">
+                    <label>Forma</label>
+                    <select @bind="_forma">
+                        @foreach (var forma in Enum.GetValues<FormaPagamento>())
+                        {
+                            <option value="@forma">@FormatoBrasil.Forma(forma)</option>
+                        }
+                    </select>
+                </div>
+            </div>
+            <button class="botao primario" @onclick="PagarAsync">Registrar</button>
+        </div>
+        break;
+
+    case Acao.Remarcar:
+        <div class="cartao">
+            <div class="linha">
+                <div class="campo">
+                    <label>Profissional</label>
+                    <select @bind="_profissionalId" @bind:after="CarregarLivresAsync">
+                        @foreach (var p in Profissionais)
+                        {
+                            <option value="@p.Id">@p.Nome</option>
+                        }
+                    </select>
+                </div>
+                <div class="campo"><label>Nova data</label><input type="date" @bind="_data" @bind:after="CarregarLivresAsync" /></div>
+            </div>
+            <div class="horarios">
+                @foreach (var h in _livres)
+                {
+                    <button class="botao pequeno" @onclick="() => RemarcarAsync(h.Inicio)">@HoraLocal.Formatar(h.Inicio, Fuso, "HH:mm")</button>
+                }
+            </div>
+            @if (_livres.Count == 0)
+            {
+                <div class="suave">Nenhum horário livre nesse dia.</div>
+            }
+        </div>
+        break;
+}
+
+@code {
+    enum Acao { Nenhuma, Cancelar, Pagamento, Remarcar }
+
+    [Parameter, EditorRequired] public AgendamentoDto Agendamento { get; set; } = default!;
+    [Parameter, EditorRequired] public TimeZoneInfo Fuso { get; set; } = TimeZoneInfo.Utc;
+    [Parameter, EditorRequired] public List<ProfissionalDto> Profissionais { get; set; } = [];
+    [Parameter] public EventCallback<AgendamentoDto?> AoAlterar { get; set; }
+
+    Acao _acao;
+    string? _motivo;
+    decimal _valor;
+    FormaPagamento _forma = FormaPagamento.Pix;
+    Guid _profissionalId;
+    DateOnly _data;
+    List<HorarioLivreDto> _livres = [];
+    string? _erro;
+
+    async Task AbrirAsync(Acao acao)
+    {
+        _acao = _acao == acao ? Acao.Nenhuma : acao;
+        _erro = null;
+        _valor = Agendamento.ValorTotal;
+        _profissionalId = Agendamento.ProfissionalId;
+        _data = DateOnly.FromDateTime(HoraLocal.ParaLocal(Agendamento.Inicio, Fuso));
+
+        if (_acao == Acao.Remarcar)
+            await CarregarLivresAsync();
+    }
+
+    async Task CarregarLivresAsync()
+    {
+        Guid[] servicos = [.. Agendamento.Servicos.Select(s => s.ServicoId)];
+        _livres = (await Ops.Executar((DisponibilidadeService s) => s.HorariosLivresAsync(_profissionalId, servicos, _data))).Valor ?? [];
+    }
+
+    Task CancelarAsync() =>
+        ConcluirAsync(Ops.Executar((AgendamentoService s) => s.AlterarStatusAsync(Agendamento.Id, new AlterarStatus(StatusAgendamento.Cancelado, _motivo))));
+
+    Task PagarAsync() =>
+        ConcluirAsync(Ops.Executar((ComandaService s) => s.RegistrarPagamentoDoAgendamentoAsync(Agendamento.Id, new RegistrarPagamento(_valor, _forma))));
+
+    Task RemarcarAsync(DateTime inicio) =>
+        ConcluirAsync(Ops.Executar((AgendamentoService s) => s.RemarcarAsync(Agendamento.Id, new Remarcar(inicio, _profissionalId))));
+
+    async Task ConcluirAsync(Task<Resultado<AgendamentoDto>> operacao)
+    {
+        var resultado = await operacao;
+        _erro = resultado.Erro?.Mensagem;
+
+        if (!resultado.Sucesso)
+            return;
+
+        _acao = Acao.Nenhuma;
+        await AoAlterar.InvokeAsync(resultado.Valor);
+    }
+}

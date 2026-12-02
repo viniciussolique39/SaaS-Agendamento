@@ -1,0 +1,21 @@
+<div class="modal-fundo" @onclick="AoFechar" @onclick:stopPropagation="false">
+    <div class="modal @(Largo ? "largo" : "")" @onclick:stopPropagation="true">
+        <div class="modal-cabecalho">
+            <h2 style="margin:0">@Titulo</h2>
+            <button class="fechar" type="button" @onclick="AoFechar" aria-label="Fechar">×</button>
+        </div>
+        <div class="modal-corpo">@ChildContent</div>
+        @if (Rodape is not null)
+        {
+            <div class="modal-rodape">@Rodape</div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Titulo { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public RenderFragment? Rodape { get; set; }
+    [Parameter] public bool Largo { get; set; }
+    [Parameter] public EventCallback AoFechar { get; set; }
+}

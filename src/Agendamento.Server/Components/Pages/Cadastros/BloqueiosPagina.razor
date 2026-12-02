@@ -1,0 +1,126 @@
+@page "/bloqueios"
+@attribute [Authorize(Policy = Politicas.Gestao)]
+@using AgendamentoLocal.Server.Features.Bloqueios
+@using AgendamentoLocal.Server.Features.Comum
+@using AgendamentoLocal.Server.Features.Profissionais
+@using AgendamentoLocal.Shared.Contratos.Bloqueios
+@using AgendamentoLocal.Shared.Contratos.Profissionais
+@using AgendamentoLocal.Shared.Entidades
+
+<PageTitle>Bloqueios</PageTitle>
+
+<div class="cabecalho">
+    <h1>Folgas, feriados e bloqueios</h1>
+    <button class="botao primario" @onclick="Novo">Novo bloqueio</button>
+</div>
+
+<Alerta Mensagem="@_erro" />
+
+<div class="cartao">
+    <table class="tabela">
+        <thead><tr><th>Período</th><th>Quem</th><th>Motivo</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var b in _bloqueios)
+            {
+                <tr>
+                    <td>@HoraLocal.Formatar(b.Inicio, _fuso) até @HoraLocal.Formatar(b.Fim, _fuso)</td>
+                    <td>@(_profissionais.FirstOrDefault(p => p.Id == b.ProfissionalId)?.Nome ?? "Todos (negócio fechado)")</td>
+                    <td>@b.Motivo</td>
+                    <td class="acoes"><BotaoExcluir AoConfirmar="() => ExcluirAsync(b.Id)" /></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    @if (_bloqueios.Count == 0)
+    {
+        <div class="vazio">Nenhum bloqueio de hoje em diante.</div>
+    }
+</div>
+
+@if (_form is not null)
+{
+    <Modal Titulo="Novo bloqueio" AoFechar="() => _form = null">
+        <ChildContent>
+            <Alerta Mensagem="@_erroForm" />
+            <div class="campo">
+                <label>Profissional</label>
+                <select @bind="_form.ProfissionalId">
+                    <option value="">Todos (feriado ou negócio fechado)</option>
+                    @foreach (var p in _profissionais)
+                    {
+                        <option value="@p.Id">@p.Nome</option>
+                    }
+                </select>
+            </div>
+            <div class="linha">
+                <div class="campo"><label>Início</label><input type="datetime-local" @bind="_form.Inicio" /></div>
+                <div class="campo"><label>Fim</label><input type="datetime-local" @bind="_form.Fim" /></div>
+            </div>
+            <div class="campo"><label>Motivo</label><input @bind="_form.Motivo" placeholder="Folga, feriado, curso..." /></div>
+        </ChildContent>
+        <Rodape>
+            <button class="botao" @onclick="() => _form = null">Cancelar</button>
+            <button class="botao primario" @onclick="SalvarAsync">Salvar</button>
+        </Rodape>
+    </Modal>
+}
+
+@code {
+    List<BloqueioDto> _bloqueios = [];
+    List<ProfissionalDto> _profissionais = [];
+    TimeZoneInfo _fuso = TimeZoneInfo.Utc;
+    BloqueioForm? _form;
+    string? _erro;
+    string? _erroForm;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _fuso = await Ops.Executar((FusoHorarioNegocio f) => f.ObterAsync());
+        _profissionais = await Ops.Executar((ProfissionalService s) => s.ListarAsync());
+        await CarregarAsync();
+    }
+
+    async Task CarregarAsync()
+    {
+        var hoje = HoraLocal.ParaUtc(HoraLocal.Hoje(_fuso), TimeOnly.MinValue, _fuso);
+        _bloqueios = await Ops.Executar((BloqueioService s) => s.ListarAsync(hoje, hoje.AddYears(2), null));
+    }
+
+    void Novo()
+    {
+        var hoje = HoraLocal.Hoje(_fuso).ToDateTime(TimeOnly.MinValue);
+        _erroForm = null;
+        _form = new() { Inicio = hoje.AddDays(1), Fim = hoje.AddDays(2) };
+    }
+
+    async Task SalvarAsync()
+    {
+        var dados = new SalvarBloqueio(_form!.ProfissionalId, HoraLocal.ParaUtc(_form.Inicio, _fuso), HoraLocal.ParaUtc(_form.Fim, _fuso), _form.Motivo);
+
+        if ((_erroForm = Validacao.PrimeiroErro(dados)) is not null)
+            return;
+
+        var resultado = await Ops.Executar((BloqueioService s) => s.CriarAsync(dados));
+        _erroForm = resultado.Erro?.Mensagem;
+
+        if (resultado.Sucesso)
+        {
+            _form = null;
+            await CarregarAsync();
+        }
+    }
+
+    async Task ExcluirAsync(Guid id)
+    {
+        _erro = (await Ops.Executar((ExclusaoService s) => s.ExcluirAsync<Bloqueio>(id))).Erro?.Mensagem;
+        await CarregarAsync();
+    }
+
+    sealed class BloqueioForm
+    {
+        public Guid? ProfissionalId { get; set; }
+        public DateTime Inicio { get; set; }
+        public DateTime Fim { get; set; }
+        public string Motivo { get; set; } = "";
+    }
+}

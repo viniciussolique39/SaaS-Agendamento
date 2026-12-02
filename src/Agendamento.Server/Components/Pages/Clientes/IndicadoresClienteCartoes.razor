@@ -1,0 +1,23 @@
+@using AgendamentoLocal.Shared.Contratos.Clientes
+
+<div class="grade-cartoes">
+    <div class="cartao indicador"><div class="rotulo">Total gasto</div><div class="valor">@FormatoBrasil.Moeda(Indicadores.TotalGasto)</div></div>
+    <div class="cartao indicador"><div class="rotulo">Ticket médio</div><div class="valor">@FormatoBrasil.Moeda(Indicadores.TicketMedio)</div></div>
+    <div class="cartao indicador"><div class="rotulo">Visitas</div><div class="valor">@Indicadores.Visitas</div></div>
+    <div class="cartao indicador"><div class="rotulo">Última visita</div><div class="valor">@(Indicadores.UltimaVisita is { } ultima ? HoraLocal.Formatar(ultima, Fuso, "dd/MM/yyyy") : "—")</div></div>
+    <div class="cartao indicador"><div class="rotulo">Volta a cada</div><div class="valor">@(Indicadores.FrequenciaMediaDias is { } dias ? $"{dias:0} dias" : "—")</div></div>
+    <div class="cartao indicador"><div class="rotulo">Faltas / cancelamentos</div><div class="valor">@Indicadores.Faltas / @Indicadores.Cancelamentos</div></div>
+</div>
+
+@if (Indicadores.ServicosPreferidos.Count > 0)
+{
+    <p class="suave">
+        Prefere <strong>@string.Join(", ", Indicadores.ServicosPreferidos)</strong>
+        com <strong>@string.Join(", ", Indicadores.ProfissionaisPreferidos)</strong>.
+    </p>
+}
+
+@code {
+    [Parameter, EditorRequired] public IndicadoresCliente Indicadores { get; set; } = default!;
+    [Parameter, EditorRequired] public TimeZoneInfo Fuso { get; set; } = TimeZoneInfo.Utc;
+}

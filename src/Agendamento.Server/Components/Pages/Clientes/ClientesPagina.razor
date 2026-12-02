@@ -1,0 +1,51 @@
+@page "/clientes"
+@attribute [Authorize]
+@using AgendamentoLocal.Server.Features.Clientes
+@using AgendamentoLocal.Shared.Contratos.Clientes
+@inject NavigationManager Navegacao
+
+<PageTitle>Clientes</PageTitle>
+
+<div class="cabecalho">
+    <h1>Clientes</h1>
+    <div class="barra">
+        <input class="busca" placeholder="Buscar por nome ou telefone" @bind="_busca" @bind:event="oninput" @bind:after="CarregarAsync" />
+        <button class="botao primario" @onclick="() => _novo = true">Novo cliente</button>
+    </div>
+</div>
+
+<div class="cartao">
+    <table class="tabela">
+        <thead><tr><th>Nome</th><th>Telefone</th><th>E-mail</th><th>Nascimento</th></tr></thead>
+        <tbody>
+            @foreach (var c in _clientes)
+            {
+                <tr class="clicavel" @onclick="@(() => Navegacao.NavigateTo($"/clientes/{c.Id}"))">
+                    <td><strong>@c.Nome</strong></td>
+                    <td>@Telefone.Formatar(c.Telefone)</td>
+                    <td>@c.Email</td>
+                    <td>@c.Nascimento?.ToString("dd/MM/yyyy")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    @if (_clientes.Count == 0)
+    {
+        <div class="vazio">Nenhum cliente encontrado.</div>
+    }
+</div>
+
+@if (_novo)
+{
+    <ClienteFormulario NomeInicial="@_busca" AoFechar="() => _novo = false" AoSalvar="@(c => Navegacao.NavigateTo($"/clientes/{c.Id}"))" />
+}
+
+@code {
+    List<ClienteDto> _clientes = [];
+    string? _busca;
+    bool _novo;
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+
+    async Task CarregarAsync() => _clientes = await Ops.Executar((ClienteService s) => s.ListarAsync(_busca, 200));
+}

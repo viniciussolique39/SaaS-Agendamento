@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <base href="/" />
+    <title>Agendamento</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="stylesheet" href="@Assets["app.css"]" />
+    <HeadOutlet @rendermode="ModoDaPagina" />
+</head>
+
+<body>
+    <Routes @rendermode="ModoDaPagina" />
+    <script src="_framework/blazor.web.js"></script>
+</body>
+
+</html>
+
+@code {
+    [CascadingParameter]
+    HttpContext HttpContext { get; set; } = default!;
+
+    // Login e troca de senha rodam sem interatividade, porque precisam gravar o cookie na resposta HTTP.
+    IComponentRenderMode? ModoDaPagina => HttpContext.AcceptsInteractiveRouting() ? InteractiveServer : null;
+}

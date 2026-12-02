@@ -1,0 +1,162 @@
+@using AgendamentoLocal.Server.Features.Agendamentos
+@using AgendamentoLocal.Server.Features.Disponibilidade
+@using AgendamentoLocal.Shared.Contratos.Agendamentos
+@using AgendamentoLocal.Shared.Contratos.Clientes
+@using AgendamentoLocal.Shared.Contratos.Disponibilidade
+@using AgendamentoLocal.Shared.Contratos.Profissionais
+@using AgendamentoLocal.Shared.Contratos.Servicos
+
+<Modal Titulo="Novo agendamento" Largo="true" AoFechar="AoFechar">
+    <ChildContent>
+        <Alerta Mensagem="@_erro" />
+        <div class="campo"><label>Cliente</label><SeletorCliente @bind-Selecionado="_cliente" /></div>
+
+        <div class="linha">
+            <div class="campo">
+                <label>Profissional</label>
+                <select @bind="_profissionalId" @bind:after="AoMudarProfissionalAsync">
+                    <option value="">Escolha...</option>
+                    @foreach (var p in Profissionais)
+                    {
+                        <option value="@p.Id">@p.Nome</option>
+                    }
+                </select>
+            </div>
+            <div class="campo"><label>Data</label><input type="date" @bind="_data" @bind:after="CarregarLivresAsync" /></div>
+        </div>
+
+        <div class="campo">
+            <label>Serviços</label>
+            <div class="opcoes">
+                @foreach (var s in ServicosDoProfissional)
+                {
+                    <label class="opcao"><input type="checkbox" checked="@_servicoIds.Contains(s.Id)" @onchange="() => AlternarServicoAsync(s.Id)" /> @s.Nome <span class="suave">(@s.DuracaoMinutos min · @FormatoBrasil.Moeda(s.Preco))</span></label>
+                }
+            </div>
+            @if (_profissionalId is null)
+            {
+                <div class="suave">Escolha o profissional para ver os serviços que ele realiza.</div>
+            }
+        </div>
+
+        <label class="opcao" style="margin-bottom:.75rem"><input type="checkbox" @bind="_encaixe" /> Encaixe (fora dos horários livres)</label>
+
+        @if (_encaixe)
+        {
+            <div class="campo" style="max-width:180px"><label>Horário do encaixe</label><input type="time" @bind="_horaEncaixe" /></div>
+        }
+        else
+        {
+            <label>Horários livres</label>
+            <div class="horarios">
+                @foreach (var h in _livres)
+                {
+                    <button class="botao @(h.Inicio == _inicio ? "ativo" : "")" @onclick="() => _inicio = h.Inicio">@HoraLocal.Formatar(h.Inicio, Fuso, "HH:mm")</button>
+                }
+            </div>
+            @if (_livres.Count == 0 && _servicoIds.Count > 0)
+            {
+                <div class="suave">Nenhum horário livre nesse dia. Tente outro dia ou use encaixe.</div>
+            }
+        }
+
+        @if (_servicoIds.Count > 0)
+        {
+            <p class="suave secao">Total: <strong>@FormatoBrasil.Moeda(Escolhidos.Sum(s => s.Preco))</strong> · @Escolhidos.Sum(s => s.DuracaoMinutos) min</p>
+        }
+    </ChildContent>
+    <Rodape>
+        <button class="botao" @onclick="AoFechar">Cancelar</button>
+        <button class="botao primario" disabled="@_salvando" @onclick="SalvarAsync">Agendar</button>
+    </Rodape>
+</Modal>
+
+@code {
+    [Parameter, EditorRequired] public List<ProfissionalDto> Profissionais { get; set; } = [];
+    [Parameter, EditorRequired] public List<ServicoDto> Servicos { get; set; } = [];
+    [Parameter, EditorRequired] public TimeZoneInfo Fuso { get; set; } = TimeZoneInfo.Utc;
+    [Parameter, EditorRequired] public SugestaoAgendamento Sugestao { get; set; } = default!;
+    [Parameter] public EventCallback AoSalvar { get; set; }
+    [Parameter] public EventCallback AoFechar { get; set; }
+
+    ClienteDto? _cliente;
+    Guid? _profissionalId;
+    DateOnly _data;
+    HashSet<Guid> _servicoIds = [];
+    List<HorarioLivreDto> _livres = [];
+    DateTime? _inicio;
+    bool _encaixe;
+    TimeOnly _horaEncaixe;
+    bool _salvando;
+    string? _erro;
+
+    IEnumerable<ServicoDto> ServicosDoProfissional =>
+        Profissionais.FirstOrDefault(p => p.Id == _profissionalId) is { } p ? Servicos.Where(s => p.ServicoIds.Contains(s.Id)) : [];
+
+    List<ServicoDto> Escolhidos => [.. Servicos.Where(s => _servicoIds.Contains(s.Id))];
+
+    protected override void OnInitialized()
+    {
+        _data = Sugestao.Data;
+        _profissionalId = Sugestao.ProfissionalId ?? (Profissionais.Count == 1 ? Profissionais[0].Id : null);
+        _horaEncaixe = Sugestao.Hora ?? new TimeOnly(9, 0);
+    }
+
+    Task AoMudarProfissionalAsync()
+    {
+        _servicoIds.IntersectWith(ServicosDoProfissional.Select(s => s.Id));
+        return CarregarLivresAsync();
+    }
+
+    Task AlternarServicoAsync(Guid id)
+    {
+        if (!_servicoIds.Remove(id))
+            _servicoIds.Add(id);
+
+        return CarregarLivresAsync();
+    }
+
+    async Task CarregarLivresAsync()
+    {
+        _inicio = null;
+
+        if (_profissionalId is not { } profissionalId || _servicoIds.Count == 0)
+        {
+            _livres = [];
+            return;
+        }
+
+        var resultado = await Ops.Executar((DisponibilidadeService s) => s.HorariosLivresAsync(profissionalId, [.. _servicoIds], _data));
+        _livres = resultado.Valor ?? [];
+        _inicio = Sugestao.Hora is { } hora ? _livres.FirstOrDefault(h => h.Inicio == HoraLocal.ParaUtc(_data, hora, Fuso))?.Inicio : null;
+    }
+
+    async Task SalvarAsync()
+    {
+        if (Pendencia() is { } pendencia)
+        {
+            _erro = pendencia;
+            return;
+        }
+
+        var inicio = _encaixe ? HoraLocal.ParaUtc(_data, _horaEncaixe, Fuso) : _inicio!.Value;
+        var dados = new Shared.Contratos.Agendamentos.NovoAgendamento(_cliente!.Id, _profissionalId!.Value, inicio, [.. _servicoIds], _encaixe);
+
+        _salvando = true;
+        var resultado = await Ops.Executar((AgendamentoService s) => s.CriarAsync(dados));
+        _salvando = false;
+        _erro = resultado.Erro?.Mensagem;
+
+        if (resultado.Sucesso)
+            await AoSalvar.InvokeAsync();
+    }
+
+    string? Pendencia() => (_cliente, _profissionalId, _servicoIds.Count, _encaixe, _inicio) switch
+    {
+        (null, _, _, _, _) => "Escolha o cliente.",
+        (_, null, _, _, _) => "Escolha o profissional.",
+        (_, _, 0, _, _) => "Escolha pelo menos um serviço.",
+        (_, _, _, false, null) => "Escolha um horário livre ou marque como encaixe.",
+        _ => null
+    };
+}
