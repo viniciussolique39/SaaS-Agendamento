@@ -15,7 +15,7 @@ public sealed class ViewModelsTests : IDisposable
     public async Task Agenda_MostraOsAgendamentosDoDia()
     {
         await _app.Agendamentos.CriarAsync(new NovoAgendamento(_app.Cliente.Id, _app.Profissional.Id, _app.Hora(10), [_app.Servico.Id]));
-        var vm = new AgendaViewModel(new AgendaLocal(_app.Fabrica, _app.Sessao), _app.Catalogo, _navegacao);
+        var vm = new AgendaViewModel(new AgendaLocal(_app.Fabrica, _app.Sessao), _app.Catalogo, new AgendamentoLocal.Mobile.Sincronizacao.EstadoSincronizacao(), _navegacao);
 
         await vm.IniciarCommand.ExecuteAsync(null);
         vm.Data = _app.Dia.ToDateTime(TimeOnly.MinValue);

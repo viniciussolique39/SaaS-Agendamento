@@ -160,8 +160,13 @@ public sealed class SincronizacaoTests(ApiDeTeste api) : IClassFixture<ApiDeTest
         var cliente = new Cliente { Nome = $"Offline {Guid.NewGuid():N}"[..14], CreatedAt = _ontem };
         var agendamento = new Agendamento
         {
-            ClienteId = cliente.Id, ProfissionalId = cenario.Profissional.Id, Inicio = inicio, Fim = inicio.AddMinutes(30),
-            Status = StatusAgendamento.Agendado, ValorTotal = 50, CreatedAt = _ontem
+            ClienteId = cliente.Id,
+            ProfissionalId = cenario.Profissional.Id,
+            Inicio = inicio,
+            Fim = inicio.AddMinutes(30),
+            Status = StatusAgendamento.Agendado,
+            ValorTotal = 50,
+            CreatedAt = _ontem
         };
         var item = new AgendamentoServico { AgendamentoId = agendamento.Id, ServicoId = cenario.Servico.Id, Preco = 50, DuracaoMinutos = 30, CreatedAt = _ontem };
 
